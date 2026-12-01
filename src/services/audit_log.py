@@ -1,6 +1,7 @@
 import json
 import os
-from datetime import UTC, datetime
+from collections.abc import Iterator
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 from uuid import uuid4
@@ -80,7 +81,7 @@ class AuditLogEntry:
         self._message = message.strip()
         self._source = source.strip() if source else None
         self._details = dict(details) if details else None
-        self._timestamp = timestamp or datetime.now(UTC)
+        self._timestamp = timestamp or datetime.now(timezone.utc)
 
     @property
     def id(self) -> str:
@@ -208,7 +209,7 @@ class AuditLog:
     def __len__(self) -> int:
         return len(self._entries)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[AuditLogEntry]:
         return iter(self._entries)
 
     # Writing
