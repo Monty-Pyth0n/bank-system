@@ -5,8 +5,9 @@ from src.exceptions import InvalidOperationError
 
 ALLOWED_CURRENCIES = frozenset({"RUB", "USD", "EUR", "KZT", "CNY"})
 
+Amount = Decimal | int | float | str
 
-def validate_amount(amount) -> Decimal:
+def validate_amount(amount: Amount) -> Decimal:
     """Convert an amount to Decimal and validate it."""
     if isinstance(amount, bool):
         raise InvalidOperationError("Amount must be a number.")
@@ -39,10 +40,10 @@ def validate_currency(currency: str) -> str:
         )
     return currency
 
-def generate_account_number():
+def generate_account_number() -> str:
     return uuid4().hex[:8].upper()
 
-def build_account_table(rows):
+def build_account_table(rows: list[tuple[str, object]]) -> str:
     label_width = 20
     value_width = 20
 
