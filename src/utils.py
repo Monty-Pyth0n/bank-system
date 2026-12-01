@@ -14,7 +14,7 @@ def validate_amount(amount) -> Decimal:
     try:
         value = Decimal(str(amount))
     except (InvalidOperation, ValueError, TypeError):
-        raise InvalidOperationError("Amount must be a valid number.")
+        raise InvalidOperationError("Amount must be a valid number.") from None
 
     if not value.is_finite():
         raise InvalidOperationError("Amount must be finite.")
@@ -43,9 +43,9 @@ def generate_account_number():
     return uuid4().hex[:8].upper()
 
 def build_account_table(rows):
-    label_width = 20   
+    label_width = 20
     value_width = 20
-    
+
     sep = "-" * (label_width + value_width + 3)  # +3 = space + "|" + space
 
     lines = [sep]

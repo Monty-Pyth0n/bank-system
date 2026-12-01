@@ -154,7 +154,8 @@ class AuditLog:
     """The audit log is maintained both in memory and in a file.
 
     Features:
-    - Entries are stored in memory (as a list) and simultaneously written to a text file.
+    - Entries are stored in memory (as a list)
+    and simultaneously written to a text file.
     - Each entry is stored in the file as an individual JSON string (JSONL),
     which allows for the safe appending of new events.
     - Filtering is supported based on severity, source,
@@ -288,7 +289,9 @@ class AuditLog:
             os.makedirs(directory, exist_ok=True)
         with open(target, "w", encoding="utf-8") as handle:
             for entry in self._entries:
-                handle.writelines(json.dumps(entry.to_dict(), ensure_ascii=False) + "\n")
+                handle.writelines(
+                    json.dumps(entry.to_dict(), ensure_ascii=False) + "\n"
+                    )
 
     def load_from_file(self, path: str | None = None) -> int:
         """Load entries from a file into memory (appends to the end).
@@ -308,7 +311,7 @@ class AuditLog:
             return 0
 
         loaded = 0
-        with open(target, "r", encoding="utf-8") as handle:
+        with open(target, encoding="utf-8") as handle:
             for line in handle:
                 line = line.strip()
                 if not line:
@@ -340,7 +343,7 @@ class AuditLog:
 
         Args:
         severity: Exact match for the severity level.
-        min_severity: Include records with a severity level 
+        min_severity: Include records with a severity level
                       greater than or equal to the specified value.
         source: Exact match for the event source.
         start: Start of the time period (inclusive).
