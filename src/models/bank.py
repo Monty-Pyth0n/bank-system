@@ -86,13 +86,15 @@ class Bank:
         Args:
             client_id: The client's ID
             account_type: Type of account ('bank', 'savings', 'premium', 'investment')
-            **kwargs: Additional arguments for account creation (balance, currency, etc.)
+            **kwargs: Additional arguments for account creation
+            (balance, currency, etc.)
 
         Returns:
             The created account object
 
         Raises:
-            InvalidOperationError: If client_id does not exist or account_type is invalid
+            InvalidOperationError: If client_id does not exist
+            or account_type is invalid
         """
 
         client = self.get_client(client_id)
@@ -224,7 +226,8 @@ class Bank:
         Search for accounts matching the given criteria.
 
         Args:
-            **criteria: Search criteria (owner, currency, status, account_type, min_balance, max_balance)
+            **criteria: Search criteria (owner, currency, status,
+                                        account_type, min_balance, max_balance)
 
         Returns:
             List of matching Account objects
@@ -288,7 +291,9 @@ class Bank:
         return results
 
     def __str__(self):
-        return f"Bank: {self._name}, Clients: {len(self._clients)}, Accounts: {len(self._accounts)}"
+        return f"Bank: {self._name}, \
+            Clients: {len(self._clients)}, \
+            Accounts: {len(self._accounts)}"
 
     # Security methods
     def lock_client(self, client_id):
@@ -337,7 +342,8 @@ class Bank:
         }
 
     def get_total_balance(self):
-        """Calculate the total balance across all accounts in the bank and the portfolio"""
+        """Calculate the total balance across all accounts
+        in the bank and the portfolio"""
         total = Decimal("0.00")
         for account in self._accounts.values():
             # InvestmentAccount has _total_balance, other — just balance

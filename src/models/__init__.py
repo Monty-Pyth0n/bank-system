@@ -28,7 +28,7 @@ from .transaction import (
     TransactionType,
 )
 
-__all__ = [  
+__all__ = [
     "AbstractAccount",
     "AccountClosedError",
     "AccountFrozenError",

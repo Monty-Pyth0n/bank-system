@@ -16,7 +16,8 @@ class ClientStatus(Enum):
 
 # Client class
 class Client:
-    """Client class representing a bank client with personal information and accounts."""
+    """Client class representing a bank client
+    with personal information and accounts."""
 
     # Security constants
     MAX_FAILED_ATTEMPTS = 3
@@ -89,7 +90,7 @@ class Client:
         try:
             age_value = int(age)
         except (ValueError, TypeError):
-            raise InvalidOperationError("Age must be a valid integer.")
+            raise InvalidOperationError("Age must be a valid integer.") from None
 
         if age_value < 18:
             raise InvalidOperationError("Client must be at least 18 years old.")
@@ -128,7 +129,8 @@ class Client:
             f"ID: {self._client_id}, Client: {self._full_name}, "
             f"Contact details: {self._contact_details}, Age: {self._age}, "
             f"Status: {self._status.value}, "
-            f"Accounts: {', '.join(self._account_numbers) if self._account_numbers else 'None'}"
+            f"Accounts: "
+            f"{', '.join(self._account_numbers) if self._account_numbers else 'None'}"
         )
 
     # Security methods

@@ -269,7 +269,7 @@ def test_export_to_json_client_report(report_builder, tmp_path):
 
     import json
 
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         data = json.load(f)
 
     assert data["report_type"] == "client"
@@ -288,7 +288,7 @@ def test_export_to_json_bank_report(report_builder, tmp_path):
 
     import json
 
-    with open(filepath, "r", encoding="utf-8") as f:
+    with open(filepath, encoding="utf-8") as f:
         data = json.load(f)
 
     assert data["report_type"] == "bank"
@@ -320,7 +320,7 @@ def test_export_to_csv_client_report(report_builder, tmp_path):
 
     import csv
 
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
+    with open(filepath, newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
         rows = [r for r in reader if r]  # filter out empty rows
 
@@ -342,7 +342,7 @@ def test_export_to_csv_bank_report(report_builder, tmp_path):
 
     import csv
 
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
+    with open(filepath, newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
         rows = [r for r in reader if r]  # filter out empty rows
 
@@ -365,7 +365,7 @@ def test_export_to_csv_risk_report(report_builder, tmp_path):
 
     import csv
 
-    with open(filepath, "r", newline="", encoding="utf-8") as f:
+    with open(filepath, newline="", encoding="utf-8") as f:
         reader = csv.reader(f)
         rows = list(reader)
 

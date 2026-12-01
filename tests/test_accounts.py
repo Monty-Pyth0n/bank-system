@@ -426,7 +426,8 @@ def test_polymorphic_str():
 # ======================================
 
 def test_check_prohibited_hours_deposit(mock_datetime):
-    """Test that deposit during prohibited hours (00:00-05:00) raises TransactionProhibitedError."""
+    """Test that deposit during prohibited hours (00:00-05:00)
+    raises TransactionProhibitedError."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 3, 0, 0)  # 03:00 AM
@@ -439,7 +440,8 @@ def test_check_prohibited_hours_deposit(mock_datetime):
 
 
 def test_check_prohibited_hours_withdraw(mock_datetime):
-    """Test that withdrawal during prohibited hours (00:00-05:00) raises TransactionProhibitedError."""
+    """Test that withdrawal during prohibited hours (00:00-05:00)
+    raises TransactionProhibitedError."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 2, 30, 0)  # 02:30 AM
@@ -464,7 +466,8 @@ def test_check_prohibited_hours_boundary_start(mock_datetime):
 
 
 def test_check_prohibited_hours_boundary_end(mock_datetime):
-    """Test that transaction at exactly 05:00 does NOT raise error (prohibited hours end at 05:00)."""
+    """Test that transaction at exactly 05:00
+    does NOT raise error (prohibited hours end at 05:00)."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 5, 0, 0)  # 05:00 AM
@@ -477,7 +480,8 @@ def test_check_prohibited_hours_boundary_end(mock_datetime):
 
 
 def test_check_prohibited_hours_savings_account(mock_datetime):
-    """Test that savings account withdrawal during prohibited hours raises TransactionProhibitedError."""
+    """Test that savings account withdrawal during prohibited hours
+    raises TransactionProhibitedError."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 4, 0, 0)  # 04:00 AM
@@ -489,7 +493,8 @@ def test_check_prohibited_hours_savings_account(mock_datetime):
 
 
 def test_check_prohibited_hours_premium_account(mock_datetime):
-    """Test that premium account withdrawal during prohibited hours raises TransactionProhibitedError."""
+    """Test that premium account withdrawal during prohibited hours
+    raises TransactionProhibitedError."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 1, 0, 0)  # 01:00 AM
@@ -503,7 +508,8 @@ def test_check_prohibited_hours_premium_account(mock_datetime):
 
 
 def test_check_prohibited_hours_investment_account(mock_datetime):
-    """Test that investment account allocation during prohibited hours raises TransactionProhibitedError."""
+    """Test that investment account allocation during prohibited hours
+    raises TransactionProhibitedError."""
     from datetime import datetime
 
     mock_datetime.now.return_value = datetime(2024, 1, 1, 3, 30, 0)  # 03:30 AM

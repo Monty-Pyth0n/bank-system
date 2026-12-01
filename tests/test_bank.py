@@ -170,7 +170,8 @@ def test_bank_unfreeze_closed_account():
     account = bank.open_account("CL001", "bank", balance=1000)
     bank.close_account(account.account_number)
 
-    # Account is removed from bank's accounts when closed, so unfreeze raises InvalidOperationError
+    # Account is removed from bank's accounts when closed,
+    # so unfreeze raises InvalidOperationError
     with pytest.raises(InvalidOperationError) as exc_info:
         bank.unfreeze_account(account.account_number)
     assert "not found" in str(exc_info.value)

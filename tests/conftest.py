@@ -40,7 +40,8 @@ def mock_datetime():
 @pytest.fixture
 def txn_processor():
     acc_active = BankAccount(owner="Ivan", balance=1000, currency="RUB")
-    acc_frozen = BankAccount(owner="Anna", balance=500, currency="RUB", status=AccountStatus.FROZEN)
+    acc_frozen = BankAccount(owner="Anna", balance=500, \
+                             currency="RUB", status=AccountStatus.FROZEN)
     acc_premium = PremiumAccount(
         owner="Petr",
         balance=100,
@@ -70,8 +71,10 @@ def report_bank():
     bank.add_client("CL003", "Petr Ivanov", "petr@example.com", 35)
 
     bank.open_account("CL001", "bank", balance=5000, currency="RUB")
-    bank.open_account("CL001", "savings", balance=10000, min_balance=100, interest_rate=0.02)
-    bank.open_account("CL002", "premium", balance=25000, overdraft_limit=5000, fixed_fee=100, currency="USD")
+    bank.open_account("CL001", "savings", balance=10000, \
+                      min_balance=100, interest_rate=0.02)
+    bank.open_account("CL002", "premium", balance=25000, \
+                      overdraft_limit=5000, fixed_fee=100, currency="USD")
     bank.open_account("CL003", "investment", balance=15000, currency="EUR")
 
     return bank

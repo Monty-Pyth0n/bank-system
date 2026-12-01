@@ -61,7 +61,7 @@ class AbstractAccount(ABC):
 
 # Bank account
 class BankAccount(AbstractAccount):
-    
+
     DEFAULT_WITHDRAWAL_LIMIT = Decimal("100000.00")  # Default daily withdrawal limit
 
     PROHIBITED_HOURS_START = 0  # 00:00
