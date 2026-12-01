@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from dataclasses import dataclass, field, fields, is_dataclass, replace
 from datetime import datetime
 from decimal import Decimal
@@ -39,7 +40,7 @@ class _DictAccess:
             raise TypeError("_DictAccess requires a dataclass instance")
         return [f.name for f in fields(self)]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         return iter(self._field_names())
 
     def __len__(self) -> int:
@@ -234,7 +235,7 @@ class RiskAnalyzer:
         self,
         transaction: Transaction,
         client_id: str | None = None,
-        historical_transactions: list[Transaction] | None = None,
+        historical_transactions: list[HistoryEntry] | None = None,
     ) -> RiskLevel:
         """Analyze a single transaction and determine its risk level.
 
