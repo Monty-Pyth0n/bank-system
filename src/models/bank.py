@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from decimal import Decimal
+from typing import Any
 
 from ..exceptions import (
     InvalidOperationError,
@@ -16,27 +19,34 @@ from .client import Client, ClientStatus
 # Day 3: Bank System
 # ======================================
 
+# Type hints for bank-related classes
+AccountType = BankAccount | SavingsAccount | PremiumAccount | InvestmentAccount
+
 class Bank:
     """Bank class managing clients and accounts."""
 
-    def __init__(self, name):
+    _name: str
+    _clients: dict[str, Client]
+    _accounts: dict[str, AccountType]
+
+    def __init__(self, name: str) -> None:
         self._name = name.strip() if name else "Unnamed Bank"
         self._clients = {}  # client_id -> Client
         self._accounts = {}  # account_number -> Account
 
     @property
-    def name(self):
+    def name(self) -> str:
         return self._name
 
     @property
-    def clients(self):
+    def clients(self) -> list[Client]:
         return list(self._clients.values())
 
     @property
-    def accounts(self):
+    def accounts(self) -> list[AccountType]:
         return list(self._accounts.values())
 
-    def get_client(self, client_id):
+    def get_client(self, client_id: str) -> Client:
         """Get a client by ID."""
         client_id = client_id.strip()
         if client_id not in self._clients:
@@ -44,7 +54,7 @@ class Bank:
 
         return self._clients[client_id]
 
-    def get_account(self, account_number):
+    def get_account(self, account_number: str) -> AccountType:
         """Get an account by number."""
         account_number = account_number.strip()
 
@@ -53,7 +63,13 @@ class Bank:
 
         return self._accounts[account_number]
 
-    def add_client(self, client_id, full_name, contact_details, age):
+    def add_client(
+        self,
+        client_id: str,
+        full_name: str,
+        contact_details: str,
+        age: int,
+    ) -> Client:
         """
         Add a new client to the bank.
 
@@ -79,7 +95,9 @@ class Bank:
 
         return client
 
-    def open_account(self, client_id, account_type="bank", **kwargs):
+    def open_account(
+        self, client_id: str, account_type: str = "bank", **kwargs: Any,
+    ) -> AccountType:
         """
         Open a new account for a client.
 
@@ -100,7 +118,7 @@ class Bank:
         client = self.get_client(client_id)
 
         # Map account types to class
-        account_classes = {
+        account_classes: dict[str, type[AccountType]] = {
             "bank": BankAccount,
             "savings": SavingsAccount,
             "premium": PremiumAccount,
@@ -124,7 +142,7 @@ class Bank:
 
         return account
 
-    def close_account(self, account_number):
+    def close_account(self, account_number: str) -> AccountType:
         """
         Close an account
 
@@ -156,7 +174,7 @@ class Bank:
 
         return account
 
-    def freeze_account(self, account_number):
+    def freeze_account(self, account_number: str) -> AccountType:
         """
         Freeze an account.
 
@@ -172,7 +190,7 @@ class Bank:
 
         return account
 
-    def unfreeze_account(self, account_number):
+    def unfreeze_account(self, account_number: str) -> AccountType:
         """
         Unfreeze (activate) an account.
 
@@ -192,7 +210,11 @@ class Bank:
 
         return account
 
-    def authenticate_client(self, client_id, contact_details):
+    def authenticate_client(
+        self,
+        client_id: str,
+        contact_details: str | None
+    ) -> Client:
         """
         Authenticate a client.
 
@@ -221,7 +243,7 @@ class Bank:
 
         return client
 
-    def search_accounts(self, **criteria):
+    def search_accounts(self, **criteria: Any) -> list[AccountType]:
         """
         Search for accounts matching the given criteria.
 
@@ -233,7 +255,7 @@ class Bank:
             List of matching Account objects
         """
 
-        results = []
+        results: list[AccountType] = []
 
         for account in self._accounts.values():
             match = True
@@ -290,13 +312,13 @@ class Bank:
 
         return results
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Bank: {self._name}, \
             Clients: {len(self._clients)}, \
             Accounts: {len(self._accounts)}"
 
     # Security methods
-    def lock_client(self, client_id):
+    def lock_client(self, client_id: str) -> Client:
         """Lock a client (admin operation)."""
 
         client = self.get_client(client_id)
@@ -304,7 +326,7 @@ class Bank:
 
         return client
 
-    def unlock_client(self, client_id):
+    def unlock_client(self, client_id: str) -> Client:
         """Unlock a client (admin operation)."""
 
         client = self.get_client(client_id)
@@ -312,7 +334,7 @@ class Bank:
 
         return client
 
-    def get_client_security_status(self, client_id):
+    def get_client_security_status(self, client_id: str) -> dict[str, object]:
         """Return a snapshot of the client's security state.
         Args:
             client_id: Unique client identifier.
@@ -341,27 +363,27 @@ class Bank:
             "suspicious_activity": client._suspicious_activity,
         }
 
-    def get_total_balance(self):
+    def get_total_balance(self) -> Decimal:
         """Calculate the total balance across all accounts
         in the bank and the portfolio"""
         total = Decimal("0.00")
         for account in self._accounts.values():
-            # InvestmentAccount has _total_balance, other — just balance
-            if hasattr(account, "total_balance"):
+            # InvestmentAccount has a portfolio value; other accounts — just balance
+            if isinstance(account, InvestmentAccount):
                 total += account.total_balance
             else:
                 total += account.balance
         return total
 
-    def get_clients_ranking(self):
+    def get_clients_ranking(self) -> list[tuple[Client, Decimal]]:
         """Rank clients by their total account balance (descending)."""
-        client_balances = []
+        client_balances: list[tuple[Client, Decimal]] = []
         for client in self._clients.values():
             total_balance = Decimal("0.00")
             for account_number in client.account_numbers:
                 account = self._accounts.get(account_number)
                 if account:
-                    if hasattr(account, "total_balance"):
+                    if isinstance(account, InvestmentAccount):
                         total_balance += account.total_balance
                     else:
                         total_balance += account.balance
