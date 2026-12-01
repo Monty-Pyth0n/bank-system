@@ -1,3 +1,5 @@
+from dataclasses import dataclass, field, fields, is_dataclass, replace
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -6,6 +8,54 @@ from ..exceptions import InvalidOperationError
 from ..logging import security_logger
 from ..models.transaction import Transaction, TransactionStatus, TransactionType
 from .audit_log import AuditLog, SeverityLevel
+
+
+class _DictAccess:
+    """Allows accessing dataclass fields as if they were keys in a ``dict``
+    (``record["key"]``).
+
+    A typo in a string key triggers a ``KeyError`` — this ensures the error is caught
+    immediately, unlike with a standard ``dict``, where a non-existent key either
+    returns ``None`` or silently creates a new entry.
+    """
+
+    def __getitem__(self, key: str) -> Any:
+        try:
+            return getattr(self, key)
+        except AttributeError as exc:
+            raise KeyError(key) from exc
+
+    def __contains__(self, key: object) -> bool:
+        if not isinstance(key, str):
+            return False
+        try:
+            getattr(self, key)
+            return True
+        except AttributeError:
+            return False
+
+    def _field_names(self) -> list[str]:
+        if not is_dataclass(self):
+            raise TypeError("_DictAccess requires a dataclass instance")
+        return [f.name for f in fields(self)]
+
+    def __iter__(self):
+        return iter(self._field_names())
+
+    def __len__(self) -> int:
+        return len(self._field_names())
+
+    def keys(self) -> list[str]:
+        return self._field_names()
+
+    def items(self) -> list[tuple[str, Any]]:
+        return [(name, getattr(self, name)) for name in self._field_names()]
+
+    def get(self, key: str, default: Any = None) -> Any:
+        try:
+            return getattr(self, key)
+        except AttributeError:
+            return default
 
 # ======================================
 # Day 5: Risk Analyzer
@@ -48,19 +98,64 @@ class RiskLevel(Enum):
         return self.rank < other.rank
 
 
-class _HistoryEntry:
+@dataclass(frozen=True)
+class TransactionRecord(_DictAccess):
+    """Immutable record of a single transaction analysis result."""
+    transaction_id: str
+    risk_level: RiskLevel
+    risk_score: int
+    reasons: list[str]
+    created_at: datetime
+    client_id: str | None
+    sender: str | None
+    recipient: str | None
+    amount: str
+    currency: str
+    transaction_type: str
+
+
+@dataclass(frozen=True)
+class ErrorStatistics(_DictAccess):
+    """Aggregated statistics over all analyzed transactions."""
+    total_analyzed: int
+    high_risk: int
+    medium_risk: int
+    low_risk: int
+    blocked_count: int
+    high_risk_percentage: float
+    medium_risk_percentage: float
+
+
+@dataclass(frozen=True)
+class ClientRiskProfile(_DictAccess):
+    """Aggregated per-client risk profile."""
+    client_id: str
+    overall_risk_level: RiskLevel = RiskLevel.LOW
+    total_transactions: int = 0
+    high_risk_count: int = 0
+    medium_risk_count: int = 0
+    low_risk_count: int = 0
+    total_risk_score: int = 0
+    average_risk_score: float = 0.0
+    reasons: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class AuditReport(_DictAccess):
+    """Full audit snapshot returned by :meth:`RiskAnalyzer.generate_report`."""
+    suspicious_transactions: list[TransactionRecord]
+    client_risk_profiles: dict[str, ClientRiskProfile]
+    error_statistics: ErrorStatistics
+    blocked_transaction_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryEntry(_DictAccess):
     """Lightweight stand-in exposing ``sender``/``recipient``/``created_at``
-    for risk analysis. Wraps entries stored in :attr:`_transaction_history`
-    so frequency and new-recipient checks work without an explicit
-    ``historical_transactions`` argument.
-    """
-
-    __slots__ = ("created_at", "recipient", "sender")
-
-    def __init__(self, sender, recipient, created_at) -> None:
-        self.sender = sender
-        self.recipient = recipient
-        self.created_at = created_at
+    for risk analysis. Wraps entries stored in :attr:`_transaction_history`"""
+    sender: str | None
+    recipient: str | None
+    created_at: datetime
 
 
 class RiskAnalyzer:
@@ -105,12 +200,12 @@ class RiskAnalyzer:
                 a new in-memory :class:`AuditLog` is created.
         """
         self._audit_log = audit_log if audit_log is not None else AuditLog()
-        self._risk_profiles: dict[str, dict[str, Any]] = {}
-        self._transaction_history: list[dict[str, Any]] = []
+        self._risk_profiles: dict[str, ClientRiskProfile] = {}
+        self._transaction_history: list[TransactionRecord] = []
         self._blocked_transactions: list[Transaction] = []
         self._known_recipients: set[str] = set()
 
-    # properties 
+    # properties
     @property
     def audit_log(self) -> AuditLog:
         """The audit log used for recording analysis events."""
@@ -122,7 +217,7 @@ class RiskAnalyzer:
         return list(self._blocked_transactions)
 
     @property
-    def risk_profiles(self) -> dict[str, dict[str, Any]]:
+    def risk_profiles(self) -> dict[str, ClientRiskProfile]:
         """Return a copy of all client risk profiles."""
         return dict(self._risk_profiles)
 
@@ -174,10 +269,10 @@ class RiskAnalyzer:
             history = list(historical_transactions)
         else:
             history = [
-                _HistoryEntry(
-                    sender=e["sender"],
-                    recipient=e["recipient"],
-                    created_at=e["timestamp"],
+                HistoryEntry(
+                    sender=e.sender,
+                    recipient=e.recipient,
+                    created_at=e.created_at,
                 )
                 for e in self._transaction_history
             ]
@@ -268,20 +363,19 @@ class RiskAnalyzer:
         )
 
         # Store in history
-        self._transaction_history.append(
-            {
-                "transaction_id": transaction.id,
-                "risk_level": level,
-                "risk_score": risk_score,
-                "reasons": list(reasons),
-                "timestamp": transaction.created_at,
-                "client_id": client_id,
-                "sender": transaction.sender,
-                "recipient": transaction.recipient,
-                "amount": str(transaction.amount),
-                "currency": transaction.currency,
-                "type": transaction.type.value,
-            }
+        self._transaction_history.append(TransactionRecord(
+                transaction_id = transaction.id,
+                risk_level = level,
+                risk_score = risk_score,
+                reasons = list(reasons),
+                created_at=transaction.created_at,
+                client_id=client_id,
+                sender=transaction.sender,
+                recipient=transaction.recipient,
+                amount=str(transaction.amount),
+                currency=transaction.currency,
+                transaction_type=transaction.type.value,
+            )
         )
 
         # Update client risk profile
@@ -317,17 +411,17 @@ class RiskAnalyzer:
         """Return a copy of the blocked transactions list."""
         return list(self._blocked_transactions)
 
-    def get_risk_profile(self, client_id: str) -> dict[str, Any] | None:
+    def get_risk_profile(self, client_id: str) -> ClientRiskProfile | None:
         """Return the risk profile for a client, or ``None`` if not found."""
         return self._risk_profiles.get(client_id)
 
-    def get_all_risk_profiles(self) -> dict[str, dict[str, Any]]:
+    def get_all_risk_profiles(self) -> dict[str, ClientRiskProfile]:
         """Return all client risk profiles."""
         return dict(self._risk_profiles)
 
     def get_suspicious_transactions(
         self, min_level: RiskLevel = RiskLevel.MEDIUM
-    ) -> list[dict[str, Any]]:
+    ) -> list[TransactionRecord]:
         """Return transactions flagged as suspicious (risk >= *min_level*).
 
         Args:
@@ -339,10 +433,11 @@ class RiskAnalyzer:
         return [
             entry
             for entry in self._transaction_history
-            if entry["risk_level"].rank >= min_level.rank
+            if entry.risk_level.rank >= min_level.rank
         ]
 
-    def get_error_statistics(self) -> dict[str, Any]:
+
+    def get_error_statistics(self) -> ErrorStatistics:
         """Return statistics about all analyzed transactions.
 
         Returns:
@@ -350,42 +445,41 @@ class RiskAnalyzer:
             percentages.
         """
         total = len(self._transaction_history)
-        if total == 0:
-            return {
-                "total_analyzed": 0,
-                "high_risk": 0,
-                "medium_risk": 0,
-                "low_risk": 0,
-                "blocked_count": len(self._blocked_transactions),
-            }
 
         high = sum(
             1
             for e in self._transaction_history
-            if e["risk_level"] == RiskLevel.HIGH
+            if e.risk_level == RiskLevel.HIGH
         )
         medium = sum(
             1
             for e in self._transaction_history
-            if e["risk_level"] == RiskLevel.MEDIUM
+            if e.risk_level == RiskLevel.MEDIUM
         )
         low = sum(
             1
             for e in self._transaction_history
-            if e["risk_level"] == RiskLevel.LOW
+            if e.risk_level == RiskLevel.LOW
         )
 
-        return {
-            "total_analyzed": total,
-            "high_risk": high,
-            "medium_risk": medium,
-            "low_risk": low,
-            "blocked_count": len(self._blocked_transactions),
-            "high_risk_percentage": round((high / total) * 100, 2),
-            "medium_risk_percentage": round((medium / total) * 100, 2),
-        }
+        if total == 0:
+            high_percentage = 0.0
+            medium_percentage = 0.0
+        else:
+            high_percentage = round((high / total) * 100, 2)
+            medium_percentage = round((medium / total) * 100, 2)
 
-    def generate_report(self) -> dict[str, Any]:
+        return ErrorStatistics(
+                total_analyzed=total,
+                high_risk=high,
+                medium_risk=medium,
+                low_risk=low,
+                blocked_count=len(self._blocked_transactions),
+                high_risk_percentage=high_percentage,
+                medium_risk_percentage=medium_percentage,
+            )
+
+    def generate_report(self) -> AuditReport:
         """Generate a comprehensive audit report.
 
         The report contains:
@@ -397,12 +491,12 @@ class RiskAnalyzer:
         Returns:
             Dictionary with report sections.
         """
-        return {
-            "suspicious_transactions": self.get_suspicious_transactions(),
-            "client_risk_profiles": self.get_all_risk_profiles(),
-            "error_statistics": self.get_error_statistics(),
-            "blocked_transaction_ids": [t.id for t in self._blocked_transactions],
-        }
+        return AuditReport(
+            suspicious_transactions=self.get_suspicious_transactions(),
+            client_risk_profiles=self.get_all_risk_profiles(),
+            error_statistics=self.get_error_statistics(),
+            blocked_transaction_ids=tuple(t.id for t in self._blocked_transactions),
+        )
 
     # internal helpers
     def _update_risk_profile(
@@ -414,43 +508,49 @@ class RiskAnalyzer:
     ) -> None:
         """Update the risk profile for a client based on a new analysis."""
         if client_id not in self._risk_profiles:
-            self._risk_profiles[client_id] = {
-                "client_id": client_id,
-                "overall_risk_level": RiskLevel.LOW,
-                "total_transactions": 0,
-                "high_risk_count": 0,
-                "medium_risk_count": 0,
-                "low_risk_count": 0,
-                "total_risk_score": 0,
-                "average_risk_score": 0.0,
-                "reasons": [],
-            }
+            self._risk_profiles[client_id] = ClientRiskProfile(client_id=client_id)
 
         profile = self._risk_profiles[client_id]
-        profile["total_transactions"] += 1
-        profile["total_risk_score"] += score
-        profile["average_risk_score"] = round(
-            profile["total_risk_score"] / profile["total_transactions"], 2
-        )
 
+        new_total = profile.total_transactions + 1
+        new_score = profile.total_risk_score + score
+        new_average = round(new_score / new_total, 2)
+
+        high_risk_count = profile.high_risk_count
+        medium_risk_count = profile.medium_risk_count
+        low_risk_count = profile.low_risk_count
         if level == RiskLevel.HIGH:
-            profile["high_risk_count"] += 1
+            high_risk_count += 1
         elif level == RiskLevel.MEDIUM:
-            profile["medium_risk_count"] += 1
+            medium_risk_count += 1
         else:
-            profile["low_risk_count"] += 1
+            low_risk_count += 1
 
         # Escalate overall risk level (never decrease)
         level_rank = {RiskLevel.LOW: 1, RiskLevel.MEDIUM: 2, RiskLevel.HIGH: 3}
-        current_rank = level_rank[profile["overall_risk_level"]]
-        new_rank = level_rank[level]
-        if new_rank > current_rank:
-            profile["overall_risk_level"] = level
+        overall = profile.overall_risk_level
+        if level_rank[level] > level_rank[overall]:
+            overall = level
 
         # Accumulate unique reasons
+        accumulated = list(profile.reasons)
         for reason in reasons:
-            if reason not in profile["reasons"]:
-                profile["reasons"].append(reason)
+            if reason not in accumulated:
+                accumulated.append(reason)
+
+        # A frozen dataclass cannot be mutated directly (FrozenInstanceError),
+        # so we create a new instance using 'replace' and put it back.
+        self._risk_profiles[client_id] = replace(
+            profile,
+            total_transactions=new_total,
+            total_risk_score=new_score,
+            average_risk_score=new_average,
+            high_risk_count=high_risk_count,
+            medium_risk_count=medium_risk_count,
+            low_risk_count=low_risk_count,
+            overall_risk_level=overall,
+            reasons=accumulated,
+        )
 
     # dunder methods
     def __repr__(self) -> str:
@@ -463,9 +563,9 @@ class RiskAnalyzer:
     def __str__(self) -> str:
         stats = self.get_error_statistics()
         return (
-            f"RiskAnalyzer: {stats['total_analyzed']} transactions analyzed, "
-            f"{stats['high_risk']} high-risk, {stats['medium_risk']} medium-risk, "
-            f"{stats['low_risk']} low-risk, {stats['blocked_count']} blocked"
+            f"RiskAnalyzer: {stats.total_analyzed} transactions analyzed, "
+            f"{stats.high_risk} high-risk, {stats.medium_risk} medium-risk, "
+            f"{stats.low_risk} low-risk, {stats.blocked_count} blocked"
         )
 
 
