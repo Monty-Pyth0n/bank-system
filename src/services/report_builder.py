@@ -2,7 +2,7 @@ import csv
 import json
 import os
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -13,6 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from ..exceptions import InvalidOperationError
+from ..models.accounts import InvestmentAccount
 from ..models.bank import Bank
 from ..services.risk_analyzer import RiskAnalyzer
 
@@ -84,7 +85,8 @@ class ReportBuilder:
             account = self._bank.get_account(account_number)
             info = account.get_account_info()
             accounts_info.append(info)
-            if hasattr(account, "total_balance"):
+            # InvestmentAccount has a portfolio value; other accounts — just balance
+            if isinstance(account, InvestmentAccount):
                 total_balance += account.total_balance
             else:
                 total_balance += account.balance
@@ -103,7 +105,7 @@ class ReportBuilder:
             "account_count": len(accounts_info),
             "accounts": accounts_info,
             "total_balance": str(total_balance),
-            "generated_at": datetime.now(UTC).isoformat(),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
         }
 
         self._reports[f"client_{client_id}"] = report
@@ -164,7 +166,7 @@ class ReportBuilder:
                 }
                 for client, balance in client_ranking[:10]
             ],
-            "generated_at": datetime.now(UTC).isoformat(),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
         }
 
         self._reports["bank"] = report
@@ -197,13 +199,13 @@ class ReportBuilder:
             "suspicious_transactions_count": len(suspicious),
             "blocked_transactions_count": len(blocked),
             "blocked_transaction_ids": [t.id for t in blocked],
-            "generated_at": datetime.now(UTC).isoformat(),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
         }
 
         self._reports["risk"] = report
         return report
 
-    def generate_report(self, report_type: ReportType, **kwargs) -> dict[str, Any]:
+    def generate_report(self, report_type: ReportType, **kwargs: Any) -> dict[str, Any]:
         """Generate a report of the specified type.
 
         Args:
