@@ -1,9 +1,14 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
 from heapq import heapify, heappop, heappush
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 from uuid import uuid4
+
+if TYPE_CHECKING:
+    from ..services.risk_analyzer import RiskAnalyzer
 
 from ..exceptions import (
     AccountClosedError,
@@ -77,7 +82,9 @@ class Transaction:
 
         # Validate and set type
         if not isinstance(type, TransactionType):
-            raise InvalidOperationError("Transaction type must be a TransactionType enum.")
+            raise InvalidOperationError(
+                "Transaction type must be a TransactionType enum."
+                )
         self._type = type
         self._amount = validate_amount(amount)
         self._currency = validate_currency(currency)
@@ -95,7 +102,7 @@ class Transaction:
         self._created_at = datetime.now()
         self._updated_at = self._created_at
         self._completed_at: datetime | None = None
-            
+
     # Properties
     @property
     def id(self) -> str:
@@ -169,7 +176,11 @@ class Transaction:
             )
 
     # Status Management
-    def _set_status(self, status: TransactionStatus, failure_reason: str | None = None) -> None:
+    def _set_status(
+            self,
+            status: TransactionStatus,
+            failure_reason: str | None = None
+            ) -> None:
         """Internal method to set status - used by TransactionProcessor."""
         self._status = status
         self._updated_at = datetime.now()
@@ -207,7 +218,8 @@ class Transaction:
             "failure_reason": self._failure_reason,
             "created_at": self._created_at.isoformat() + "Z",
             "updated_at": self._updated_at.isoformat() + "Z",
-            "completed_at": self._completed_at.isoformat() + "Z" if self._completed_at else None,
+            "completed_at": self._completed_at.isoformat() + \
+                            "Z" if self._completed_at else None,
         }
 
     def __repr__(self) -> str:
@@ -466,7 +478,7 @@ class TransactionProcessor:
         queue: TransactionQueue | None = None,
         max_retries: int = 3,
         accounts: dict[str, BankAccount] | None = None,
-        risk_analyzer: Any = None,
+        risk_analyzer: RiskAnalyzer | None = None,
     ):
         self._queue = queue or TransactionQueue()
         # Account registry (account_number -> account) used to enforce
@@ -489,7 +501,7 @@ class TransactionProcessor:
         return self._accounts
 
     @property
-    def risk_analyzer(self) -> Any:
+    def risk_analyzer(self) ->  RiskAnalyzer | None:
         """Return the optional risk analyzer used to block high-risk transactions."""
         return self._risk_analyzer
 
@@ -791,11 +803,11 @@ class TransactionProcessor:
             client_id = None
             if self._risk_analyzer is not None and transaction.sender:
                 sender_account = self._accounts.get(transaction.sender)
-                if (
-                    sender_account is not None
-                    and getattr(sender_account, "client", None) is not None
-                ):
-                    client_id = sender_account.client.client_id
+                client = None
+                if sender_account is not None:
+                    client = getattr(sender_account, "client", None)
+                if client is not None:
+                    client_id = client.client_id
 
             # High-risk transactions are marked FAILED with a reason
             if self._risk_analyzer is not None:
@@ -803,8 +815,7 @@ class TransactionProcessor:
                     transaction, client_id=client_id
                 )
 
-                from ..services.risk_analyzer import RiskLevel
-                if level == RiskLevel.HIGH:
+                if getattr(level, "value", level) == "high":
                     self.log_error(
                         transaction,
                         InvalidOperationError(
@@ -937,7 +948,7 @@ class TransactionProcessor:
         # Unified account invariant check before any balance is mutated.
         self._validate_account_invariants(transaction, debit_amount, credit_amount)
 
-        # Apply the movement 
+        # Apply the movement
         if sender is not None and do_debit:
             sender._balance -= debit_amount
         if credit_target is not None and do_credit:
