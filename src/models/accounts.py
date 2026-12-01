@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
+from typing import ClassVar
 
 from ..exceptions import (
     AccountClosedError,
@@ -17,6 +20,7 @@ from ..utils import (
     validate_amount,
     validate_currency,
 )
+from .client import Client
 
 # ======================================
 # Day 1: Basic Banking Account Model
@@ -29,9 +33,25 @@ class AccountStatus(Enum):
     CLOSED = "closed"
 
 
+# Amount accepted by `validate_amount` (bool rejected at runtime)
+Amount = Decimal | int | float | str
+
+# Return type of `get_account_info`
+AccountInfo = dict[str, object]
+
+
 # Abstract account
 class AbstractAccount(ABC):
-    def __init__(self, owner, balance=0, account_number=None):
+    """Abstract base class for bank accounts."""
+
+    _status: AccountStatus
+    _owner: str
+    _balance: Decimal
+    _account_number: str
+
+    def __init__(
+        self, owner: str, balance: Amount = 0, account_number: str | None = None
+    ) -> None:
         if not isinstance(owner, str) or not owner.strip():
             raise InvalidOperationError("Owner name cannot be empty.")
 
@@ -47,36 +67,43 @@ class AbstractAccount(ABC):
             raise InvalidOperationError("Account number cannot be empty.")
 
     @abstractmethod
-    def deposit(self, amount):
+    def deposit(self, amount: Amount) -> Decimal:
         pass
 
     @abstractmethod
-    def withdraw(self, amount):
+    def withdraw(self, amount: Amount) -> Decimal:
         pass
 
     @abstractmethod
-    def get_account_info(self):
+    def get_account_info(self) -> AccountInfo:
         pass
 
 
 # Bank account
 class BankAccount(AbstractAccount):
+    """Bank account with basic operations and security features."""
 
-    DEFAULT_WITHDRAWAL_LIMIT = Decimal("100000.00")  # Default daily withdrawal limit
+    # Default daily withdrawal limit
+    DEFAULT_WITHDRAWAL_LIMIT: ClassVar[Decimal] = Decimal("100000.00")
 
-    PROHIBITED_HOURS_START = 0  # 00:00
-    PROHIBITED_HOURS_END = 5  # 05:00
+    PROHIBITED_HOURS_START: ClassVar[int] = 0  # 00:00
+    PROHIBITED_HOURS_END: ClassVar[int] = 5  # 05:00
+
+    currency: str
+    _status: AccountStatus
+    _client: Client | None
+    withdrawal_limit: Decimal
 
     def __init__(
         self,
-        owner,
-        balance=0,
-        account_number=None,
-        currency="RUB",
-        status=AccountStatus.ACTIVE,
-        withdrawal_limit=None,
-        client=None,  # linking BankAccount and Client objects
-    ):
+        owner: str,
+        balance: Amount = 0,
+        account_number: str | None = None,
+        currency: str = "RUB",
+        status: AccountStatus = AccountStatus.ACTIVE,
+        withdrawal_limit: Amount | None = None,
+        client: Client | None = None,  # linking BankAccount and Client
+    ) -> None:
         super().__init__(owner, balance, account_number)
 
         if not isinstance(status, AccountStatus):
@@ -92,27 +119,28 @@ class BankAccount(AbstractAccount):
         )
 
     @property
-    def owner(self):
+    def owner(self) -> str:
         return self._owner
 
     @property
-    def account_number(self):
+    def account_number(self) -> str:
         return self._account_number
 
     @property
-    def balance(self):
+    def balance(self) -> Decimal:
         return self._balance
 
     @property
-    def status(self):
+    def status(self) -> AccountStatus:
         return self._status
 
     @property
-    def client(self):
+    def client(self) -> Client | None:
         """Return the linked :class:`Client` object, or ``None`` if unlinked."""
         return self._client
 
-    def _check_status(self):
+    def _check_status(self) -> None:
+        """Check the account status before performing operations."""
         """Ensure that the account can perform operations."""
         if self._status == AccountStatus.FROZEN:
             raise AccountFrozenError("The account is frozen.")
@@ -120,7 +148,7 @@ class BankAccount(AbstractAccount):
         if self._status == AccountStatus.CLOSED:
             raise AccountClosedError("The account is closed.")
 
-    def _check_prohibited_hours(self):
+    def _check_prohibited_hours(self) -> None:
         """Check if current time is within prohibited hours (00:00-05:00)."""
         current_hour = datetime.now().hour
         if self.PROHIBITED_HOURS_START <= current_hour < self.PROHIBITED_HOURS_END:
@@ -134,7 +162,7 @@ class BankAccount(AbstractAccount):
                 f"and {self.PROHIBITED_HOURS_END}:00"
             )
 
-    def _check_suspicious_activity(self, amount, operation_type):
+    def _check_suspicious_activity(self, amount: Decimal, operation_type: str) -> None:
         """Check for suspicious activity patterns."""
         # Large transactions at unusual hours (even if not in prohibited hours)
         current_hour = datetime.now().hour
@@ -153,65 +181,71 @@ class BankAccount(AbstractAccount):
             if self._client is not None:
                 self._client.flag_suspicious_activity(reason)
 
-    def deposit(self, amount):
+    def deposit(self, amount: Amount) -> Decimal:
+        """Deposit funds into the account."""
         self._check_status()
 
-        amount = validate_amount(amount)
+        amount_decimal = validate_amount(amount)
 
-        if amount == 0:
+        if amount_decimal == 0:
             raise InvalidOperationError("Deposit amount must be greater than zero.")
 
         # Security checks
         self._check_prohibited_hours()
-        self._check_suspicious_activity(amount, "deposit")
+        self._check_suspicious_activity(amount_decimal, "deposit")
 
-        self._balance += amount
+        self._balance += amount_decimal
         return self._balance
 
-    def withdraw(self, amount):
+    def withdraw(self, amount: Amount) -> Decimal:
+        """Withdraw funds from the account."""
         self._check_status()
 
-        amount = validate_amount(amount)
+        amount_decimal = validate_amount(amount)
 
-        if amount == 0:
+        if amount_decimal == 0:
             raise InvalidOperationError("Withdrawal amount must be greater than zero.")
 
-        if amount > self._balance:
+        if amount_decimal > self._balance:
             raise InsufficientFundsError(
                 "Insufficient funds to complete the withdrawal."
             )
 
-        if amount > self.withdrawal_limit:
+        if amount_decimal > self.withdrawal_limit:
             raise InsufficientFundsError(
                 f"Withdrawal amount exceeds daily limit of {self.withdrawal_limit}"
             )
 
         # Security checks
         self._check_prohibited_hours()
-        self._check_suspicious_activity(amount, "withdrawal")
+        self._check_suspicious_activity(amount_decimal, "withdrawal")
 
-        self._balance -= amount
+        self._balance -= amount_decimal
         return self._balance
 
-    def freeze(self):
+    def freeze(self) -> None:
+        """Freeze the account, preventing any transactions."""
         if self._status == AccountStatus.CLOSED:
             raise AccountClosedError("A closed account cannot be frozen.")
 
         self._status = AccountStatus.FROZEN
 
-    def activate(self):
+    def activate(self) -> None:
+        """Activate the account, allowing transactions."""
         if self._status == AccountStatus.CLOSED:
             raise AccountClosedError("A closed account cannot be activated.")
 
         self._status = AccountStatus.ACTIVE
 
-    def close(self):
+    def close(self) -> None:
+        """Close the account, preventing any further transactions."""
         if self._status == AccountStatus.CLOSED:
             raise AccountClosedError("The account is already closed.")
 
         self._status = AccountStatus.CLOSED
 
-    def get_account_info(self):
+    def get_account_info(self) -> AccountInfo:
+        """Return account information as a dictionary."""
         return {
             "account_type": type(self).__name__,
             "account_number": self._account_number,
@@ -222,10 +256,10 @@ class BankAccount(AbstractAccount):
             "withdrawal_limit": self.withdrawal_limit,
         }
 
-    def __str__(self):
+    def __str__(self) -> str:
         last_four = self._account_number[-4:]
 
-        rows = [
+        rows: list[tuple[str, object]] = [
             ("Account type", type(self).__name__),
             ("Customer", self._owner),
             ("Account", f"****{last_four}"),
@@ -234,7 +268,7 @@ class BankAccount(AbstractAccount):
             ("Balance", f"{self._balance:.2f} {self.currency}"),
         ]
 
-        return build_account_table(rows)
+        return str(build_account_table(rows))
 
 
 # ======================================
@@ -245,18 +279,21 @@ class BankAccount(AbstractAccount):
 class SavingsAccount(BankAccount):
     """Savings account with minimum balance and monthly interest."""
 
+    min_balance: Decimal | int
+    interest_rate: float
+
     def __init__(
         self,
-        owner,
-        balance=0,
-        account_number=None,
-        currency="RUB",
-        status=AccountStatus.ACTIVE,
-        min_balance=0,
-        interest_rate=0.01,
-        withdrawal_limit=None,
-        client=None,
-    ):
+        owner: str,
+        balance: Amount = 0,
+        account_number: str | None = None,
+        currency: str = "RUB",
+        status: AccountStatus = AccountStatus.ACTIVE,
+        min_balance: Decimal | int = 0,
+        interest_rate: float = 0.01,
+        withdrawal_limit: Amount | None = None,
+        client: Client | None = None,
+    ) -> None:
         super().__init__(
             owner,
             balance,
@@ -270,18 +307,19 @@ class SavingsAccount(BankAccount):
         self.min_balance = min_balance
         self.interest_rate = interest_rate
 
-    def withdraw(self, amount):
-        amount = validate_amount(amount)
+    def withdraw(self, amount: Amount) -> Decimal:
+        """Withdraw funds from the savings account, ensuring minimum balance."""
+        amount_decimal = validate_amount(amount)
 
-        if self._balance - amount < self.min_balance:
+        if self._balance - amount_decimal < self.min_balance:
             raise InsufficientFundsError(
                 f"Cannot withdraw below minimum balance of {self.min_balance}. "
                 f"Available: {self._balance - self.min_balance}"
             )
 
-        return super().withdraw(amount)
+        return super().withdraw(amount_decimal)
 
-    def apply_monthly_interest(self):
+    def apply_monthly_interest(self) -> Decimal:
         """Apply monthly interest to the account balance."""
         # Security checks
         self._check_status()
@@ -290,7 +328,8 @@ class SavingsAccount(BankAccount):
         self._balance += interest
         return self._balance
 
-    def get_account_info(self):
+    def get_account_info(self) -> AccountInfo:
+        """Return account information as a dictionary."""
         info = super().get_account_info()
         info.update(
             {
@@ -301,10 +340,10 @@ class SavingsAccount(BankAccount):
         )
         return info
 
-    def __str__(self):
+    def __str__(self) -> str:
         last_four = self._account_number[-4:]
 
-        rows = [
+        rows: list[tuple[str, object]] = [
             ("Account type", type(self).__name__),
             ("Customer", self._owner),
             ("Account", f"****{last_four}"),
@@ -315,29 +354,32 @@ class SavingsAccount(BankAccount):
             ("Balance", f"{self._balance:.2f} {self.currency}"),
         ]
 
-        return build_account_table(rows)
+        return str(build_account_table(rows))
 
 
 # Premium account
 class PremiumAccount(BankAccount):
     """Premium account with higher limits, overdraft facility, and fixed fee."""
 
-    DEFAULT_WITHDRAWAL_LIMIT = Decimal(
+    DEFAULT_WITHDRAWAL_LIMIT: ClassVar[Decimal] = Decimal(
         "500000.00"
     )  # Higher daily withdrawal limit for premium
 
+    overdraft_limit: Decimal
+    fixed_fee: Decimal
+
     def __init__(
         self,
-        owner,
-        balance=0,
-        account_number=None,
-        currency="RUB",
-        status=AccountStatus.ACTIVE,
-        overdraft_limit=50000,
-        fixed_fee=100,
-        withdrawal_limit=DEFAULT_WITHDRAWAL_LIMIT,
-        client=None,
-    ):
+        owner: str,
+        balance: Amount = 0,
+        account_number: str | None = None,
+        currency: str = "RUB",
+        status: AccountStatus = AccountStatus.ACTIVE,
+        overdraft_limit: Amount = 50000,
+        fixed_fee: Amount = 100,
+        withdrawal_limit: Amount = DEFAULT_WITHDRAWAL_LIMIT,
+        client: Client | None = None,
+    ) -> None:
         super().__init__(
             owner,
             balance,
@@ -350,14 +392,16 @@ class PremiumAccount(BankAccount):
         self.overdraft_limit = validate_amount(overdraft_limit)
         self.fixed_fee = validate_amount(fixed_fee)
 
-    def withdraw(self, amount):
+    def withdraw(self, amount: Amount) -> Decimal:
+        """Withdraw funds from the premium account,
+        considering overdraft and fixed fee."""
         self._check_status()
-        amount = validate_amount(amount)
+        amount_decimal = validate_amount(amount)
 
-        if amount == 0:
+        if amount_decimal == 0:
             raise InvalidOperationError("Withdrawal amount must be greater than zero.")
 
-        total_with_fee = amount + self.fixed_fee
+        total_with_fee = amount_decimal + self.fixed_fee
 
         if total_with_fee > self.withdrawal_limit:
             raise InsufficientFundsError(
@@ -373,12 +417,13 @@ class PremiumAccount(BankAccount):
 
         # Security checks
         self._check_prohibited_hours()
-        self._check_suspicious_activity(amount, "withdrawal")
+        self._check_suspicious_activity(amount_decimal, "withdrawal")
 
         self._balance -= total_with_fee
         return self._balance
 
-    def get_account_info(self):
+    def get_account_info(self) -> AccountInfo:
+        """Return account information as a dictionary."""
         info = super().get_account_info()
         info.update(
             {
@@ -390,10 +435,10 @@ class PremiumAccount(BankAccount):
         )
         return info
 
-    def __str__(self):
+    def __str__(self) -> str:
         last_four = self._account_number[-4:]
 
-        rows = [
+        rows: list[tuple[str, object]] = [
             ("Account type", type(self).__name__),
             ("Customer", self._owner),
             ("Account", f"****{last_four}"),
@@ -404,25 +449,27 @@ class PremiumAccount(BankAccount):
             ("Balance", f"{self._balance:.2f} {self.currency}"),
         ]
 
-        return build_account_table(rows)
+        return str(build_account_table(rows))
 
 
 # Investment account
 class InvestmentAccount(BankAccount):
     """Investment account with portfolio management across asset types."""
 
-    SUPPORTED_ASSET_TYPES = {"stocks", "bonds", "etf"}  # noqa: RUF012
+    SUPPORTED_ASSET_TYPES: ClassVar[set[str]] = {"stocks", "bonds", "etf"}  # noqa: RUF012
+
+    _portfolio: dict[str, Decimal]
 
     def __init__(
         self,
-        owner,
-        balance=0,
-        account_number=None,
-        currency="RUB",
-        status=AccountStatus.ACTIVE,
-        withdrawal_limit=None,
-        client=None,
-    ):
+        owner: str,
+        balance: Amount = 0,
+        account_number: str | None = None,
+        currency: str = "RUB",
+        status: AccountStatus = AccountStatus.ACTIVE,
+        withdrawal_limit: Amount | None = None,
+        client: Client | None = None,
+    ) -> None:
         super().__init__(
             owner,
             balance,
@@ -435,24 +482,24 @@ class InvestmentAccount(BankAccount):
         self._portfolio = {asset: Decimal(0) for asset in self.SUPPORTED_ASSET_TYPES}
 
     @property
-    def portfolio(self):
+    def portfolio(self) -> dict[str, Decimal]:
         """Return a copy of the portfolio dictionary."""
         return self._portfolio.copy()
 
     @property
-    def total_balance(self):
+    def total_balance(self) -> Decimal:
         """Total balance = free cash + portfolio value."""
         return self._balance + sum(self._portfolio.values())
 
-    def withdraw(self, amount):
+    def withdraw(self, amount: Amount) -> Decimal:
         """Withdraw funds from the investment account."""
         return super().withdraw(amount)
 
-    def allocate(self, asset_type, amount):
+    def allocate(self, asset_type: str, amount: Amount) -> Decimal:
         """Allocate funds to a specific asset type in the investment portfolio."""
         self._check_status()
 
-        amount = validate_amount(amount)
+        amount_decimal = validate_amount(amount)
 
         if asset_type not in self.SUPPORTED_ASSET_TYPES:
             raise InvalidOperationError(
@@ -460,21 +507,23 @@ class InvestmentAccount(BankAccount):
                 f"Supported types: {', '.join(sorted(self.SUPPORTED_ASSET_TYPES))}"
             )
 
-        if amount <= 0:
+        if amount_decimal <= 0:
             raise InvalidOperationError("Allocation amount must be greater than zero.")
 
-        if amount > self._balance:
+        if amount_decimal > self._balance:
             raise InsufficientFundsError("Insufficient funds to allocation")
 
         # Security checks
         self._check_prohibited_hours()
-        self._check_suspicious_activity(amount, "allocation")
+        self._check_suspicious_activity(amount_decimal, "allocation")
 
-        self._balance -= amount
-        self._portfolio[asset_type] += amount
+        self._balance -= amount_decimal
+        self._portfolio[asset_type] += amount_decimal
         return self._portfolio[asset_type]
 
-    def project_yearly_growth(self, growth_rates):
+    def project_yearly_growth(
+        self, growth_rates: dict[str, Amount]
+    ) -> Decimal:
         """Calculate expected annual growth based on the growth rates per asset type."""
 
         for asset_type in growth_rates:
@@ -490,7 +539,8 @@ class InvestmentAccount(BankAccount):
 
         return total_growth
 
-    def get_account_info(self):
+    def get_account_info(self) -> AccountInfo:
+        """Return account information as a dictionary."""
         info = super().get_account_info()
         portfolio_value = sum(self._portfolio.values())
         info.update(
@@ -503,11 +553,11 @@ class InvestmentAccount(BankAccount):
         )
         return info
 
-    def __str__(self):
+    def __str__(self) -> str:
         last_four = self._account_number[-4:]
         portfolio_str = ", ".join(f"{k}: {v:.2f}" for k, v in self._portfolio.items())
 
-        rows = [
+        rows: list[tuple[str, object]] = [
             ("Account type", type(self).__name__),
             ("Customer", self._owner),
             ("Account", f"****{last_four}"),
@@ -517,4 +567,4 @@ class InvestmentAccount(BankAccount):
             ("Total balance", f"{self.total_balance:.2f} {self.currency}"),
         ]
 
-        return build_account_table(rows)
+        return str(build_account_table(rows))
