@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 from datetime import datetime, timedelta
 from decimal import Decimal
 from time import sleep
+from typing import Any, cast
 from unittest.mock import patch
 
 from src.exceptions import (
@@ -27,13 +30,14 @@ from src.models.transaction import (
 )
 from src.services import (
     AuditLog,
+    ErrorStatistics,
     ReportBuilder,
     RiskAnalyzer,
     RiskLevel,
 )
 
 
-def main():
+def main() -> None:
     with patch("src.models.accounts.datetime") as mock_acc_dt, \
         patch("src.models.client.datetime") as mock_dt:
         # Set to 12:00 (noon) - outside prohibited hours
@@ -240,8 +244,9 @@ def main():
         )
         print(anna_premium)
 
-        alex_invest = bank.open_account(
-            "CL003", "investment", balance=1000000,
+        alex_invest: InvestmentAccount = cast(
+            InvestmentAccount,
+            bank.open_account("CL003", "investment", balance=1000000),
         )
         print(alex_invest)
 
@@ -539,9 +544,11 @@ def main():
         if txn_changed_priority:
             print("\nBefore set_priority")
             print(f"  {txn_changed_priority}")
-            priority = queue.get_priority(txn_changed_priority.id)
+            txn_priority: TransactionPriority | None = queue.get_priority(
+                txn_changed_priority.id
+            )
             print(
-                f"  priority: {priority.name if priority else 'not in queue'}"
+                f"  priority: {txn_priority.name if txn_priority else 'not in queue'}"
                 ) #URGENT
 
             new_priority = TransactionPriority.HIGH
@@ -601,9 +608,9 @@ def main():
 
         # Show full error log
         print(f"\n  Error log entries: {len(processor.error_log)}")
-        for entry in processor.error_log:
-            print(f"    [{entry['transaction_id'][:8]}...] "
-                  f"{entry['error_type']}: {entry['error']}"
+        for err_entry in processor.error_log:
+            print(f"    [{err_entry['transaction_id'][:8]}...] "
+                  f"{err_entry['error_type']}: {err_entry['error']}"
                   )
 
         # Clear retry count
@@ -630,10 +637,10 @@ def main():
         # Show error log if any failures occurred
         if stats["failed"] > 0:
             print("\n--- Error log ---")
-            for entry in processor.error_log:
+            for err_entry in processor.error_log:
                 print(
-                    f"  [{entry['transaction_id'][:8]}...] "
-                    f"{entry['error_type']}: {entry['error']}"
+                    f"  [{err_entry['transaction_id'][:8]}...] "
+                    f"{err_entry['error_type']}: {err_entry['error']}"
                 )
         print(f"  queue.size(): {queue.size()}")
 
@@ -733,23 +740,24 @@ def main():
             print(f"  Average risk score: {profile['average_risk_score']}")
 
         # Show statistics
-        stats = analyzer.get_error_statistics()
+        risk_stats: ErrorStatistics = analyzer.get_error_statistics()
         print("\n--- Error statistics ---")
-        print(f"  Total analyzed: {stats['total_analyzed']}")
-        print(f"  High risk: {stats['high_risk']} ({stats['high_risk_percentage']}%)")
-        print(f"  Medium risk: {stats['medium_risk']} "
-              f"({stats['medium_risk_percentage']}%)"
+        print(f"  Total analyzed: {risk_stats['total_analyzed']}")
+        print(f"  High risk: {risk_stats['high_risk']} "
+              f"({risk_stats['high_risk_percentage']}%)")
+        print(f"  Medium risk: {risk_stats['medium_risk']} "
+              f"({risk_stats['medium_risk_percentage']}%)"
               )
-        print(f"  Low risk: {stats['low_risk']}")
-        print(f"  Blocked count: {stats['blocked_count']}")
+        print(f"  Low risk: {risk_stats['low_risk']}")
+        print(f"  Blocked count: {risk_stats['blocked_count']}")
 
         # Show suspicious transactions
         suspicious = analyzer.get_suspicious_transactions()
         print(f"\n--- Suspicious transactions ({len(suspicious)}) ---")
         for entry in suspicious:
             print(
-                f"  {entry['transaction_id']}: {entry['risk_level'].value} "
-                f"(score={entry['risk_score']})"
+                f"  {entry.transaction_id}: {entry.risk_level.value} "
+                f"(score={entry.risk_score})"
             )
 
         # Show full audit report
@@ -760,9 +768,10 @@ def main():
 
         # Show audit log entries
         print(f"\n--- Audit log entries ({audit_log.size}) ---")
-        for entry in audit_log.entries:
+        for log_entry in audit_log.entries:
             print(
-                f"  {entry.timestamp} [{entry.severity.value.upper()}] {entry.message}"
+                f"  {log_entry.timestamp} [{log_entry.severity.value.upper()}] "
+                f"  {log_entry.message}"
             )
 
         # Day 3 summary:
@@ -780,7 +789,7 @@ def main():
 
 
 # Day 6: Demo Program
-def day6_demo():
+def day6_demo() -> dict[str, Any]:
     with (
         patch("src.models.accounts.datetime") as mock_acc_dt,
         patch("src.models.client.datetime") as mock_dt,
@@ -930,7 +939,12 @@ def day6_demo():
         txn_counter = [0]
         txns = []
 
-        def make_txn(type_, amount, sender=None, recipient=None):
+        def make_txn(
+            type_: TransactionType,
+            amount: str,
+            sender: str | None = None,
+            recipient: str | None = None,
+        ) -> Transaction:
             txn_counter[0] += 1
             return Transaction(
                 type=type_,
@@ -1276,10 +1290,10 @@ def day6_demo():
 
         # Show rejected/failed transactions from error log
         print("\n--- Rejected transactions ---")
-        for entry in processor.error_log:
+        for err_entry in processor.error_log:
             print(
-                f"  [FAIL] [{entry['transaction_id'][:8]}...] "
-                f"{entry['error_type']}: {entry['error']}"
+                f"  [FAIL] [{err_entry['transaction_id'][:8]}...] "
+                f"{err_entry['error_type']}: {err_entry['error']}"
                 )
         print(f"  Total failed: {len(processor.error_log)}")
 
@@ -1302,12 +1316,12 @@ def day6_demo():
         print(f"\n--- Suspicious transactions ({len(suspicious)}) ---")
         for entry in suspicious:
             print(
-                f"  {entry['transaction_id']}: {entry['risk_level'].value} "
-                f"(score={entry['risk_score']})"
+                f"  {entry.transaction_id}: {entry.risk_level.value} "
+                f"(score={entry.risk_score})"
             )
 
         # Show statistics
-        rstats = analyzer.get_error_statistics()
+        rstats: ErrorStatistics = analyzer.get_error_statistics()
         print("\n--- Risk statistics ---")
         print(f"  Total analyzed: {rstats['total_analyzed']}")
         print(
@@ -1354,8 +1368,8 @@ def day6_demo():
         print("\n--- Suspicious transactions (risk >= MEDIUM) ---")
         for entry in suspicious:
             print(
-                f"  {entry['transaction_id']}: {entry['risk_level'].value} "
-                f"(score={entry['risk_score']})"
+                f"  {entry.transaction_id}: {entry.risk_level.value} "
+                f"(score={entry.risk_score})"
             )
 
         # 4d. Summary: top-3 clients and total bank balance (current simulation).
@@ -1382,7 +1396,7 @@ def day6_demo():
 
 
 # Day 7: Reports and Charts
-def day7_reports_charts(data):
+def day7_reports_charts(data: dict[str, Any]) -> None:
     """Generate reports and save charts using data from day6_demo."""
     print()
     print("=" * 60)
