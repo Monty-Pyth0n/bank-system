@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 from datetime import datetime
 from enum import Enum
+from typing import Any, ClassVar
 
 from ..exceptions import ClientLockedError, InvalidOperationError
 from ..logging import security_logger
@@ -20,11 +23,28 @@ class Client:
     with personal information and accounts."""
 
     # Security constants
-    MAX_FAILED_ATTEMPTS = 3
+    MAX_FAILED_ATTEMPTS: ClassVar[int] = 3
+
+    _client_id: str
+    _full_name: str
+    _status: ClientStatus
+    _contact_details: str
+    _age: int
+    _account_numbers: list[str]
+    _failed_login_attempts: int
+    _last_failed_attempt_time: datetime | None
+    _is_locked: bool
+    _is_suspicious: bool
+    _suspicious_activity: str | None
 
     def __init__(
-        self, client_id, full_name, contact_details, age, status=ClientStatus.ACTIVE
-    ):
+        self,
+        client_id: str,
+        full_name: str,
+        contact_details: str,
+        age: int | str,
+        status: ClientStatus = ClientStatus.ACTIVE,
+    ) -> None:
         self._client_id = client_id.strip()
         self._full_name = full_name.strip()
         self._status = status
@@ -41,51 +61,51 @@ class Client:
 
     # Encapsulation of attributes with property decorators
     @property
-    def client_id(self):
+    def client_id(self) -> str:
         return self._client_id
 
     @property
-    def full_name(self):
+    def full_name(self) -> str:
         return self._full_name
 
     @property
-    def status(self):
+    def status(self) -> ClientStatus:
         return self._status
 
     @property
-    def contact_details(self):
+    def contact_details(self) -> str:
         return self._contact_details
 
     @property
-    def age(self):
+    def age(self) -> int:
         return self._age
 
     @property
-    def account_numbers(self):
+    def account_numbers(self) -> list[str]:
         return self._account_numbers.copy()
 
     # Security properties
     @property
-    def is_locked(self):
+    def is_locked(self) -> bool:
         """Check if client is locked."""
         return self._is_locked
 
     @property
-    def is_suspicious(self):
+    def is_suspicious(self) -> bool:
         """Check if client is suspicious."""
         return self._is_suspicious
 
     @property
-    def failed_login_attempts(self):
+    def failed_login_attempts(self) -> int:
         """Get number of failed login attempts."""
         return self._failed_login_attempts
 
     @property
-    def suspicious_activity(self):
+    def suspicious_activity(self) -> str | None:
         return self._suspicious_activity
 
     @staticmethod
-    def _validate_age(age):
+    def _validate_age(age: int | str) -> int:
         """Validate that the client is at least 18 years old."""
         try:
             age_value = int(age)
@@ -97,7 +117,7 @@ class Client:
 
         return age_value
 
-    def add_account(self, account):
+    def add_account(self, account: Any) -> list[str]:
         """Add an account to the client's account list."""
         if not hasattr(account, "account_number"):
             raise InvalidOperationError("Invalid account object.")
@@ -105,7 +125,7 @@ class Client:
         self._account_numbers.append(account.account_number)
         return self._account_numbers
 
-    def remove_account(self, account_number):
+    def remove_account(self, account_number: str) -> list[str]:
         """Remove an account from the client's account list."""
         if account_number not in self._account_numbers:
             raise InvalidOperationError("Account number not found.")
@@ -113,7 +133,7 @@ class Client:
         self._account_numbers.remove(account_number)
         return self._account_numbers
 
-    def get_account_info(self):
+    def get_account_info(self) -> dict[str, object]:
         """Get comprehensive information about the client and their accounts."""
         return {
             "full_name": self._full_name,
@@ -124,7 +144,7 @@ class Client:
             "account_numbers": self._account_numbers.copy(),
         }
 
-    def __str__(self):
+    def __str__(self) -> str:
         return (
             f"ID: {self._client_id}, Client: {self._full_name}, "
             f"Contact details: {self._contact_details}, Age: {self._age}, "
@@ -134,14 +154,14 @@ class Client:
         )
 
     # Security methods
-    def _lock(self):
+    def _lock(self) -> None:
         """Lock a client."""
 
         if self._is_locked:
             raise ClientLockedError("Client is already locked.")
         self._is_locked = True
 
-    def _unlock(self):
+    def _unlock(self) -> None:
         """Unlock a client."""
 
         if not self._is_locked:
@@ -153,7 +173,7 @@ class Client:
         )
         self.reset_failed_attempts()
 
-    def flag_suspicious_activity(self, reason: str):
+    def flag_suspicious_activity(self, reason: str) -> None:
         """Mark client as suspicious."""
 
         self._is_suspicious = True
@@ -164,7 +184,7 @@ class Client:
             f"{self._client_id} - {self._full_name}: {reason}"
         )
 
-    def record_failed_login(self):
+    def record_failed_login(self) -> None:
         """Record a failed login attempt and lock account if threshold reached."""
         self._failed_login_attempts += 1
         self._last_failed_attempt_time = datetime.now()
@@ -181,7 +201,7 @@ class Client:
                 f"Last attempt was at {self._last_failed_attempt_time}. "
             )
 
-    def reset_failed_attempts(self):
+    def reset_failed_attempts(self) -> None:
         """Reset failed login attempts counter on successful login."""
         if self._failed_login_attempts > 0:
             security_logger.info(
@@ -193,7 +213,7 @@ class Client:
         self._is_suspicious = False
         self._suspicious_activity = None
 
-    def check_locked(self):
+    def check_locked(self) -> None:
         """Check if client is locked due to failed login attempts."""
         if self._is_locked:
             security_logger.warning(
