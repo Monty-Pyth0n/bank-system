@@ -218,7 +218,7 @@ def main():
         print("\n--- Creating a bank ---")
         bank = Bank("Bo-Bank")
         print(bank)
-        
+
         # Add clients
         print("\n--- Add the clients ---")
         bank.add_client("CL001", "Ivan Petrov", "ivan@example.com", 25)
@@ -277,7 +277,7 @@ def main():
             print(f"Account info: {alex_invest.get_account_info()}\n")
         except InsufficientFundsError as error:
             print(f"Deposit is rejected. {error}")
-            
+
 
         # Authenticate clients
         print("\n--- Authentication of clients ---")
@@ -304,7 +304,7 @@ def main():
             bank.authenticate_client("CL001", "wrong@example.com")
         except (InvalidOperationError, ClientLockedError) as error:
             print(f"Authentication rejected: {error}")
-    
+
 
         # Check client security status
         print("\n--- Checking client security status ---")
@@ -317,30 +317,43 @@ def main():
         for key, value in bank.get_client_security_status("CL001").items():
                     print(f"{key}: {value}")
 
-        
+
         # Perform transactions
         print("\n--- Performing transactions ---")
         try:
             ivan_bank.deposit(5000)
-            print(f"Ivan deposited 5000 RUB, balance: {ivan_bank.balance} {ivan_bank.currency}")
+            print(
+                f"Ivan deposited 5000 RUB, balance: "
+                f"{ivan_bank.balance} {ivan_bank.currency}"
+                )
             print(ivan_bank)
-        except (InvalidOperationError, InsufficientFundsError, AccountFrozenError, AccountClosedError, TransactionProhibitedError) as error:
+        except (InvalidOperationError, InsufficientFundsError,
+                AccountFrozenError, AccountClosedError,
+                TransactionProhibitedError) as error:
             print(f"Deposit rejected: {error}")
 
         try:
             ivan_savings.withdraw(2000)
-            print(f"Ivan withdrew 2000 RUB from savings, balance: {ivan_savings.balance} {ivan_savings.currency}")
+            print(f"Ivan withdrew 2000 RUB from savings, balance: "
+                  f"{ivan_savings.balance} {ivan_savings.currency}"
+                  )
             print(ivan_savings)
-        except (InvalidOperationError, InsufficientFundsError, AccountFrozenError, AccountClosedError, TransactionProhibitedError) as error:
+        except (InvalidOperationError, InsufficientFundsError,
+                AccountFrozenError, AccountClosedError,
+                TransactionProhibitedError) as error:
             print(f"Withdrawal rejected: {error}")
 
         try:
             anna_premium.withdraw(5000)  # Includes 200 fee
-            print(f"Anna withdrew 5000 RUB (with fee), balance: {anna_premium.balance} {anna_premium.currency}")
+            print(f"Anna withdrew 5000 RUB (with fee), balance: "
+                  f"{anna_premium.balance} {anna_premium.currency}"
+                  )
             print(anna_premium)
-        except (InvalidOperationError, InsufficientFundsError, AccountFrozenError, AccountClosedError, TransactionProhibitedError) as error:
+        except (InvalidOperationError, InsufficientFundsError,
+                AccountFrozenError, AccountClosedError,
+                TransactionProhibitedError) as error:
             print(f"Withdrawal rejected: {error}")
-        
+
         # Freeze and unfreeze account
         print("\n--- Freezing and unfreezing account ---")
         try:
@@ -489,8 +502,10 @@ def main():
                 else TransactionPriority.NORMAL
             )
             queue.add(txn, priority)
-            print(f"Queued: {txn.type.value} {txn.amount} {txn.currency} (priority={priority.name})")
-        
+            print(f"Queued: {txn.type.value} {txn.amount} "
+                  f"{txn.currency} (priority={priority.name})"
+                  )
+
         print(f"\nTotal transactions in queue: {queue.size()}")
         print(f"  queue.is_empty(): {queue.is_empty()}")
         print(f"  queue.get_scheduled_count(): {queue.get_scheduled_count()}")
@@ -510,7 +525,7 @@ def main():
         print(f"  scheduled transaction time: after {future_time.second} seconds")
         print(f"  queue.get_scheduled_count(): {queue.get_scheduled_count()}")
         print(f"  scheduled transactions: {queue._scheduled}")
-        
+
 
         # Cancel a transaction from the queue
         txn_to_cancel = queue.peek()
@@ -525,7 +540,9 @@ def main():
             print("\nBefore set_priority")
             print(f"  {txn_changed_priority}")
             priority = queue.get_priority(txn_changed_priority.id)
-            print(f"  priority: {priority.name if priority else 'not in queue'}") #URGENT
+            print(
+                f"  priority: {priority.name if priority else 'not in queue'}"
+                ) #URGENT
 
             new_priority = TransactionPriority.HIGH
             changed = queue.set_priority(txn_changed_priority.id, new_priority)
@@ -570,7 +587,9 @@ def main():
             recipient=anna_premium.account_number,
         )
         result = processor.process(frozen_txn)
-        print(f"  Process frozen sender transfer: result={result}, status={frozen_txn.status.value}")
+        print(f"  Process frozen sender transfer: "
+              f"result={result}, status={frozen_txn.status.value}"
+              )
         print(f"  failure_reason: {frozen_txn.failure_reason}")
         print(f"  retry count before retry: {processor.get_retry_count(frozen_txn.id)}")
 
@@ -583,16 +602,22 @@ def main():
         # Show full error log
         print(f"\n  Error log entries: {len(processor.error_log)}")
         for entry in processor.error_log:
-            print(f"    [{entry['transaction_id'][:8]}...] {entry['error_type']}: {entry['error']}")
+            print(f"    [{entry['transaction_id'][:8]}...] "
+                  f"{entry['error_type']}: {entry['error']}"
+                  )
 
         # Clear retry count
         processor.clear_retry_count(frozen_txn.id)
-        print(f"\n  After clear_retry_count(): count={processor.get_retry_count(frozen_txn.id)}")
+        print(f"\n  After clear_retry_count(): "
+              f"count={processor.get_retry_count(frozen_txn.id)}"
+              )
 
         print("\n=== TransactionProcessor process queue ===")
         s=2
         print(f"  queue.size(): {queue.size()}")
-        print(f"--- Wait {s} seconds to allow the scheduled transactions time to enter the queue")
+        print(f"--- Wait {s} seconds to allow the scheduled transactions "
+              f"time to enter the queue"
+              )
         sleep(s)    # waiting
         print(f"  queue.size(): {queue.size()}")
         # Process all transactions
@@ -607,7 +632,8 @@ def main():
             print("\n--- Error log ---")
             for entry in processor.error_log:
                 print(
-                    f"  [{entry['transaction_id'][:8]}...] {entry['error_type']}: {entry['error']}"
+                    f"  [{entry['transaction_id'][:8]}...] "
+                    f"{entry['error_type']}: {entry['error']}"
                 )
         print(f"  queue.size(): {queue.size()}")
 
@@ -711,7 +737,9 @@ def main():
         print("\n--- Error statistics ---")
         print(f"  Total analyzed: {stats['total_analyzed']}")
         print(f"  High risk: {stats['high_risk']} ({stats['high_risk_percentage']}%)")
-        print(f"  Medium risk: {stats['medium_risk']} ({stats['medium_risk_percentage']}%)")
+        print(f"  Medium risk: {stats['medium_risk']} "
+              f"({stats['medium_risk_percentage']}%)"
+              )
         print(f"  Low risk: {stats['low_risk']}")
         print(f"  Blocked count: {stats['blocked_count']}")
 
@@ -737,7 +765,7 @@ def main():
                 f"  {entry.timestamp} [{entry.severity.value.upper()}] {entry.message}"
             )
 
-        # Day 3 summary: 
+        # Day 3 summary:
         # Total balance and client ranking for this bank.
         print("\n--- Getting total balance ---")
         total = bank.get_total_balance()
@@ -798,13 +826,15 @@ def day6_demo():
             "CL001", "savings", balance=50000, min_balance=1000, interest_rate=0.03
         )
         print(
-            f"  {ivan_savings.account_number}: SavingsAccount for Ivan, balance=50000 RUB"
+            f"  {ivan_savings.account_number}: SavingsAccount for Ivan, "
+            f"balance=50000 RUB"
         )
         anna_premium = bank.open_account(
             "CL002", "premium", balance=20000, overdraft_limit=10000, fixed_fee=200
         )
         print(
-            f"  {anna_premium.account_number}: PremiumAccount for Anna, balance=20000 RUB"
+            f"  {anna_premium.account_number}: PremiumAccount for Anna, "
+            f"balance=20000 RUB"
         )
         anna_checking = bank.open_account("CL002", "bank", balance=5000)
         print(
@@ -812,7 +842,8 @@ def day6_demo():
         )
         alex_investment = bank.open_account("CL003", "investment", balance=1000000)
         print(
-            f"  {alex_investment.account_number}: InvestmentAccount for Alex, balance=1000000 RUB"
+            f"  {alex_investment.account_number}: InvestmentAccount for Alex, "
+            f"balance=1000000 RUB"
         )
         alex_checking = bank.open_account("CL003", "bank", balance=15000)
         print(
@@ -822,31 +853,37 @@ def day6_demo():
             "CL004", "savings", balance=30000, min_balance=500, interest_rate=0.025
         )
         print(
-            f"  {maria_savings.account_number}: SavingsAccount for Maria, balance=30000 RUB"
+            f"  {maria_savings.account_number}: SavingsAccount for Maria, "
+            f"balance=30000 RUB"
         )
         maria_checking = bank.open_account("CL004", "bank", balance=8000)
         print(
-            f"  {maria_checking.account_number}: BankAccount for Maria, balance=8000 RUB"
+            f"  {maria_checking.account_number}: BankAccount for Maria, "
+            f"balance=8000 RUB"
         )
         dmitri_premium = bank.open_account(
             "CL005", "premium", balance=15000, overdraft_limit=5000, fixed_fee=150
         )
         print(
-            f"  {dmitri_premium.account_number}: PremiumAccount for Dmitri, balance=15000 RUB"
+            f"  {dmitri_premium.account_number}: PremiumAccount for Dmitri, "
+            f"balance=15000 RUB"
         )
         dmitri_checking = bank.open_account("CL005", "bank", balance=12000)
         print(
-            f"  {dmitri_checking.account_number}: BankAccount for Dmitri, balance=12000 RUB"
+            f"  {dmitri_checking.account_number}: BankAccount for Dmitri, "
+            f"balance=12000 RUB"
         )
         elena_checking = bank.open_account("CL006", "bank", balance=25000)
         print(
-            f"  {elena_checking.account_number}: BankAccount for Elena, balance=25000 RUB"
+            f"  {elena_checking.account_number}: BankAccount for Elena, "
+            f"balance=25000 RUB"
         )
         elena_savings = bank.open_account(
             "CL006", "savings", balance=40000, min_balance=2000, interest_rate=0.04
         )
         print(
-            f"  {elena_savings.account_number}: SavingsAccount for Elena, balance=40000 RUB"
+            f"  {elena_savings.account_number}: SavingsAccount for Elena, "
+            f"balance=40000 RUB"
         )
 
         all_accounts = {
@@ -1209,8 +1246,9 @@ def day6_demo():
             queue.add(txn, priority)
             print(
                 f"  Queued: {txn.type.value} {txn.amount} {txn.currency} "
-                f"[{txn.sender or '-'} -> {txn.recipient or '-'}] (priority={priority.name})"
-            )
+                f"[{txn.sender or '-'} -> {txn.recipient or '-'}] "
+                f"(priority={priority.name})"
+                )
 
         print(f"\nTotal in queue: {queue.size()}")
 
@@ -1240,8 +1278,9 @@ def day6_demo():
         print("\n--- Rejected transactions ---")
         for entry in processor.error_log:
             print(
-                f"  [FAIL] [{entry['transaction_id'][:8]}...] {entry['error_type']}: {entry['error']}"
-            )
+                f"  [FAIL] [{entry['transaction_id'][:8]}...] "
+                f"{entry['error_type']}: {entry['error']}"
+                )
         print(f"  Total failed: {len(processor.error_log)}")
 
         # Risk analysis results. Every transaction was already analyzed by
@@ -1272,11 +1311,13 @@ def day6_demo():
         print("\n--- Risk statistics ---")
         print(f"  Total analyzed: {rstats['total_analyzed']}")
         print(
-            f"  High risk: {rstats['high_risk']} ({rstats.get('high_risk_percentage', 0)}%)"
-        )
+            f"  High risk: {rstats['high_risk']} "
+            f"({rstats.get('high_risk_percentage', 0)}%)"
+            )
         print(
-            f"  Medium risk: {rstats['medium_risk']} ({rstats.get('medium_risk_percentage', 0)}%)"
-        )
+            f"  Medium risk: {rstats['medium_risk']} "
+            f"({rstats.get('medium_risk_percentage', 0)}%)"
+            )
         print(f"  Low risk: {rstats['low_risk']}")
         print(f"  Blocked count: {rstats['blocked_count']}")
 
@@ -1305,8 +1346,9 @@ def day6_demo():
             fee_info = f", fee={txn.fee}" if txn.fee > 0 else ""
             print(
                 f"  {txn.id}: {txn.type.value} {txn.amount} {txn.currency} "
-                f"[{txn.sender or '-'} -> {txn.recipient or '-'}]: {status_str}{fee_info}"
-            )
+                f"[{txn.sender or '-'} -> {txn.recipient or '-'}]: "
+                f"{status_str}{fee_info}"
+                )
 
         # 4c. Show suspicious transactions
         print("\n--- Suspicious transactions (risk >= MEDIUM) ---")
