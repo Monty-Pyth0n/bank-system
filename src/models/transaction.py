@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
 from heapq import heapify, heappop, heappush
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 from uuid import uuid4
 
 if TYPE_CHECKING:
@@ -204,7 +204,7 @@ class Transaction:
         """Check if transaction was successful."""
         return self._status == TransactionStatus.COMPLETED
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, str | None]:
         """Convert transaction to dictionary representation."""
         return {
             "id": self._id,
@@ -257,7 +257,7 @@ class TransactionQueue:
     - Priority-based processing order
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._queue: list[
             tuple[int, int, Transaction]
         ] = []  # (priority, sequence, transaction)
@@ -479,7 +479,7 @@ class TransactionProcessor:
         max_retries: int = 3,
         accounts: dict[str, BankAccount] | None = None,
         risk_analyzer: RiskAnalyzer | None = None,
-    ):
+    ) -> None:
         self._queue = queue or TransactionQueue()
         # Account registry (account_number -> account) used to enforce
         # bank business rules during processing.
@@ -488,7 +488,7 @@ class TransactionProcessor:
         self._risk_analyzer = risk_analyzer
         self._retry_counts: dict[str, int] = {}
         self._max_retries = max_retries
-        self._error_log: list[dict] = []
+        self._error_log: list[dict[str, str]] = []
         self._logger = transaction_logger
 
     @property
@@ -516,7 +516,7 @@ class TransactionProcessor:
         self._max_retries = value
 
     @property
-    def error_log(self) -> list[dict]:
+    def error_log(self) -> list[dict[str, str]]:
         return list(self._error_log)
 
     # Fee calculation
@@ -1061,7 +1061,7 @@ class TransactionProcessor:
             "transaction_id": transaction.id,
             "error": str(error),
             "error_type": type(error).__name__,
-            "timestamp": datetime.now(UTC).isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "transaction_status": transaction.status.value,
         }
         self._error_log.append(error_entry)
