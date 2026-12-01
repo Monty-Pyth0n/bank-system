@@ -46,8 +46,8 @@ def build_account_table(rows):
     label_width = 20   
     value_width = 20
     
-    sep = "-" * (label_width + value_width + 3)  # +3 на " | "
-    
+    sep = "-" * (label_width + value_width + 3)  # +3 = space + "|" + space
+
     lines = [sep]
     for label, value in rows[:-1]:
         lines.append(f"{label:<{label_width}} | {value:>{value_width}}")

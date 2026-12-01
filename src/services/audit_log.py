@@ -282,7 +282,7 @@ class AuditLog:
         """
         target = path or self._log_file
         if not target:
-            raise InvalidOperationError("Путь к файлу журнала не указан.")
+            raise InvalidOperationError("The path to the log file is not specified.")
         directory = os.path.dirname(os.path.abspath(target))
         if directory and not os.path.isdir(directory):
             os.makedirs(directory, exist_ok=True)
