@@ -45,8 +45,8 @@ class ReportBuilder:
         - Risk reports: risk analysis, suspicious transactions, blocked transactions
 
     Supports three chart types:
-        - Pie charts: distribution visualisations (account status, currency, etc.)
-        - Bar charts: comparative visualisations (top clients, risk distribution)
+        - Pie charts: distribution visualizations (account status, currency, etc.)
+        - Bar charts: comparative visualizations (top clients, risk distribution)
         - Balance history charts: time-series balance evolution
     """
 
@@ -266,7 +266,8 @@ class ReportBuilder:
             lines.append(
                 f"Failed Login Attempts: {report_data.get('failed_login_attempts')}"
             )
-            lines.append(f"Suspicious Activity: {report_data.get('suspicious_activity')}")
+            lines.append(f"Suspicious Activity: "
+                         f"{report_data.get('suspicious_activity')}")
             lines.append(f"Account Count: {report_data.get('account_count')}")
             lines.append(f"Total Balance: {report_data.get('total_balance')}")
             lines.append("")
@@ -327,7 +328,8 @@ class ReportBuilder:
             lines.append(f"  Blocked Count: {stats.get('blocked_count', 0)}")
             lines.append("")
             lines.append(
-                f"Suspicious Transactions: {report_data.get('suspicious_transactions_count')}"
+                f"Suspicious Transactions: "
+                f"{report_data.get('suspicious_transactions_count')}"
             )
             lines.append(
                 f"Blocked Transactions: {report_data.get('blocked_transactions_count')}"
@@ -438,16 +440,20 @@ class ReportBuilder:
                 writer.writerow(
                     ["account_count", report_data.get("account_count", "")]
                 )
-                writer.writerow(["total_balance", report_data.get("total_balance", "")])
-                writer.writerow(["locked_clients", report_data.get("locked_clients", "")])
+                writer.writerow(["total_balance", \
+                                 report_data.get("total_balance", "")])
+                writer.writerow(["locked_clients", \
+                                 report_data.get("locked_clients", "")])
                 writer.writerow(
                     ["suspicious_clients", report_data.get("suspicious_clients", "")]
                 )
                 writer.writerow([])
                 writer.writerow(["Distribution Type", "Category", "Count"])
                 for dist_name, dist_data in [
-                    ("client_status", report_data.get("client_status_distribution", {})),
-                    ("account_status", report_data.get("account_status_distribution", {})),
+                    ("client_status", \
+                     report_data.get("client_status_distribution", {})),
+                    ("account_status", \
+                     report_data.get("account_status_distribution", {})),
                     ("account_type", report_data.get("account_type_distribution", {})),
                     ("currency", report_data.get("currency_distribution", {})),
                 ]:
@@ -646,4 +652,3 @@ class ReportBuilder:
             f"ReportBuilder(bank={self._bank.name!r}, "
             f"reports={len(self._reports)}, charts={len(self._chart_paths)})"
         )
- 
