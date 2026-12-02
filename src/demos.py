@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+# from datetime import datetime, timedelta
 from datetime import datetime, timedelta
 from decimal import Decimal
 from time import sleep
@@ -211,12 +212,11 @@ def day2_advanced_accounts() -> None:
         print(f"Portfolio allocation rejected: {error}")
 
 # Bank System
-def day3_bank_system(now: datetime | None = None) -> Bank:
+def day3_bank_system() -> Bank:
     """Day 3: Bank System"""
-    current_time = datetime.now() if now is None else now
     print("\n=== Bank System ===")
     print("===============================")
-    print(f"      Time: {current_time.strftime('%H:%M')}")
+    print(f"      Time: {datetime.now().strftime('%H:%M')}")
     print("===============================")
 
     print("\n--- Creating a bank ---")
@@ -395,19 +395,25 @@ def day3_bank_system(now: datetime | None = None) -> Bank:
 
 # Transaction System
 def day4_transactions(bank: Bank, analyzer: RiskAnalyzer,
-                      now: datetime | None = None
     ) -> None:
-    current_time = datetime.now() if now is None else now
     """Day 4: Transaction System"""
     print("\n===============================")
     print("=== Transaction System ===")
     print("===============================")
 
     # Extract accounts from bank
-    ivan_bank = bank.search_accounts(account_type='bank')[0]
-    ivan_savings = bank.search_accounts(account_type='savings')[0]
-    anna_premium = bank.search_accounts(account_type='premium')[0]
-    alex_invest = bank.search_accounts(account_type='invest')[0]
+    ivan_bank = bank.search_accounts(owner='ivan', account_type='bankaccount')[0]
+    ivan_savings = bank.search_accounts(owner='ivan', account_type='savingsaccount')[0]
+    alex_invest = bank.search_accounts(account_type='investmentaccount')[0]
+
+    # Create and save closed account
+    anna_premium = bank.open_account(
+        "CL002", "premium", balance=20000, overdraft_limit=10000, fixed_fee=200
+    )
+    try:
+        bank.close_account(anna_premium.account_number)
+    except (InvalidOperationError, AccountClosedError) as error:
+        print(f"Close account rejected: {error}")
 
     # Build account registry for the processor
     accounts = {
@@ -534,7 +540,7 @@ def day4_transactions(bank: Bank, analyzer: RiskAnalyzer,
         currency="RUB",
         recipient=ivan_savings.account_number,
     )
-    future_time = current_time + timedelta(seconds=2)
+    future_time = datetime.now() + timedelta(seconds=2)
     queue.add_scheduled(future_txn, future_time)
     print("\nAfter add_scheduled transaction ():")
     print(f"  scheduled transaction time: after {future_time.second} seconds")
@@ -637,6 +643,12 @@ def day4_transactions(bank: Bank, analyzer: RiskAnalyzer,
             )
     sleep(s)    # waiting
     print(f"  queue.size(): {queue.size()}")
+
+    ####
+    print(f"  scheduled transaction time: after {future_time.second} seconds")
+    print(f"  queue.get_scheduled_count(): {queue.get_scheduled_count()}")
+    print(f"  scheduled transactions: {queue._scheduled}")
+
     # Process all transactions
     stats = processor.process_queue()
     print("\n--- Processing results ---")
@@ -667,71 +679,77 @@ def day5_risk_analysis(
     audit_log = analyzer._audit_log
 
     # Extract accounts from bank
-    ivan_bank = bank.search_accounts(account_type='bank')[0]
-    ivan_savings = bank.search_accounts(account_type='savings')[0]
-    anna_premium = bank.search_accounts(account_type='premium')[0]
-    alex_invest = bank.search_accounts(account_type='invest')[0]
+    ivan_bank = bank.search_accounts(account_type='bankaccount')[0]
+    ivan_savings = bank.search_accounts(account_type='savingsaccount')[0]
+    alex_invest = bank.search_accounts(account_type='investmentaccount')[0]
 
-    def create_transactions_set() -> list[Transaction]:
-        """Create a set of normal and suspicious transactions"""
-        risk_txns = [
-            # Normal: small daytime transfer to known account
-            Transaction(
-                type=TransactionType.TRANSFER,
-                amount=Decimal("5000.00"),
-                currency="RUB",
-                sender=ivan_bank.account_number,
-                recipient=anna_premium.account_number,
-                transaction_id="RISK_TXN_001",
-            ),
-            # Normal: small deposit
-            Transaction(
-                type=TransactionType.DEPOSIT,
-                amount=Decimal("3000.00"),
-                currency="RUB",
-                recipient=ivan_savings.account_number,
-                transaction_id="RISK_TXN_002",
-            ),
-            # Suspicious: large amount (>= 100,000)
-            Transaction(
-                type=TransactionType.TRANSFER,
-                amount=Decimal("150000.00"),
-                currency="RUB",
-                sender=ivan_bank.account_number,
-                recipient=alex_invest.account_number,
-                transaction_id="RISK_TXN_003",
-            ),
-            # Suspicious: night transaction
-            Transaction(
-                type=TransactionType.TRANSFER,
-                amount=Decimal("40000.00"),
-                currency="RUB",
-                sender=ivan_bank.account_number,
-                recipient=anna_premium.account_number,
-                transaction_id="RISK_TXN_004",
-            ),
-            # Suspicious: transfer to new/unknown account
-            Transaction(
-                type=TransactionType.TRANSFER,
-                amount=Decimal("25000.00"),
-                currency="RUB",
-                sender=ivan_bank.account_number,
-                recipient="UNKNOWN_ACC_999",
-                transaction_id="RISK_TXN_005",
-            ),
-            # Highly suspicious: large amount + night + new account
-            Transaction(
-                type=TransactionType.TRANSFER,
-                amount=Decimal("500000.00"),
-                currency="RUB",
-                sender=ivan_bank.account_number,
-                recipient="FOREIGN_ACC_888",
-                transaction_id="RISK_TXN_006",
-            ),
-        ]
-        return risk_txns
+    # Create and save closed account
+    anna_premium = bank.open_account(
+        "CL002", "premium", balance=20000, overdraft_limit=10000, fixed_fee=200
+    )
+    try:
+        bank.close_account(anna_premium.account_number)
+    except (InvalidOperationError, AccountClosedError) as error:
+        print(f"Close account rejected: {error}")
 
-    risk_txns = create_transactions_set()
+    #region Create a list of normal and suspicious transactions
+    risk_txns = [
+        # Normal: small daytime transfer to known account
+        Transaction(
+            type=TransactionType.TRANSFER,
+            amount=Decimal("5000.00"),
+            currency="RUB",
+            sender=ivan_bank.account_number,
+            recipient=anna_premium.account_number,
+            transaction_id="RISK_TXN_001",
+        ),
+        # Normal: small deposit
+        Transaction(
+            type=TransactionType.DEPOSIT,
+            amount=Decimal("3000.00"),
+            currency="RUB",
+            recipient=ivan_savings.account_number,
+            transaction_id="RISK_TXN_002",
+        ),
+        # Suspicious: large amount (>= 100,000)
+        Transaction(
+            type=TransactionType.TRANSFER,
+            amount=Decimal("150000.00"),
+            currency="RUB",
+            sender=ivan_bank.account_number,
+            recipient=alex_invest.account_number,
+            transaction_id="RISK_TXN_003",
+        ),
+        # Suspicious: night transaction
+        Transaction(
+            type=TransactionType.TRANSFER,
+            amount=Decimal("40000.00"),
+            currency="RUB",
+            sender=ivan_bank.account_number,
+            recipient=anna_premium.account_number,
+            transaction_id="RISK_TXN_004",
+        ),
+        # Suspicious: transfer to new/unknown account
+        Transaction(
+            type=TransactionType.TRANSFER,
+            amount=Decimal("25000.00"),
+            currency="RUB",
+            sender=ivan_bank.account_number,
+            recipient="UNKNOWN_ACC_999",
+            transaction_id="RISK_TXN_005",
+        ),
+        # Highly suspicious: large amount + night + new account
+        Transaction(
+            type=TransactionType.TRANSFER,
+            amount=Decimal("500000.00"),
+            currency="RUB",
+            sender=ivan_bank.account_number,
+            recipient="FOREIGN_ACC_888",
+            transaction_id="RISK_TXN_006",
+        ),
+    ]
+    #endregion
+
     # Set explicit timestamps for night transactions
     risk_txns[3]._created_at = datetime(2024, 1, 1, 23, 0, 0)  # 23:00 night
     risk_txns[5]._created_at = datetime(2024, 1, 1, 3, 0, 0)   # 03:00 night
@@ -845,93 +863,92 @@ def day6_demo() -> tuple[Bank, RiskAnalyzer]:
     # --- Create accounts (10-15) ---
     print("\n--- Opening accounts ---")
 
-    def open_accounts() -> dict[str, AccountType]:
-        """Open multiple accounts for clients and return a dictionary of accounts."""
 
-        ivan_bank = bank.open_account("CL001", "bank", balance=10000)
-        print(
-            f"  {ivan_bank.account_number}: BankAccount for Ivan, balance=10000 RUB"
-        )
-        ivan_savings = bank.open_account(
-            "CL001", "savings", balance=50000, min_balance=1000, interest_rate=0.03
-        )
-        print(
-            f"  {ivan_savings.account_number}: SavingsAccount for Ivan, "
-            f"balance=50000 RUB"
-        )
-        anna_premium = bank.open_account(
-            "CL002", "premium", balance=20000, overdraft_limit=10000, fixed_fee=200
-        )
-        print(
-            f"  {anna_premium.account_number}: PremiumAccount for Anna, "
-            f"balance=20000 RUB"
-        )
-        anna_bank = bank.open_account("CL002", "bank", balance=5000)
-        print(
-            f"  {anna_bank.account_number}: BankAccount for Anna, balance=5000 RUB"
-        )
-        alex_investment = bank.open_account("CL003", "investment", balance=1000000)
-        print(
-            f"  {alex_investment.account_number}: InvestmentAccount for Alex, "
-            f"balance=1000000 RUB"
-        )
-        alex_bank = bank.open_account("CL003", "bank", balance=15000)
-        print(
-            f"  {alex_bank.account_number}: BankAccount for Alex, balance=15000 RUB"
-        )
-        maria_savings = bank.open_account(
-            "CL004", "savings", balance=30000, min_balance=500, interest_rate=0.025
-        )
-        print(
-            f"  {maria_savings.account_number}: SavingsAccount for Maria, "
-            f"balance=30000 RUB"
-        )
-        maria_bank = bank.open_account("CL004", "bank", balance=8000)
-        print(
-            f"  {maria_bank.account_number}: BankAccount for Maria, "
-            f"balance=8000 RUB"
-        )
-        dmitri_premium = bank.open_account(
-            "CL005", "premium", balance=15000, overdraft_limit=5000, fixed_fee=150
-        )
-        print(
-            f"  {dmitri_premium.account_number}: PremiumAccount for Dmitri, "
-            f"balance=15000 RUB"
-        )
-        dmitri_bank = bank.open_account("CL005", "bank", balance=12000)
-        print(
-            f"  {dmitri_bank.account_number}: BankAccount for Dmitri, "
-            f"balance=12000 RUB"
-        )
-        elena_bank = bank.open_account("CL006", "bank", balance=25000)
-        print(
-            f"  {elena_bank.account_number}: BankAccount for Elena, "
-            f"balance=25000 RUB"
-        )
-        elena_savings = bank.open_account(
-            "CL006", "savings", balance=40000, min_balance=2000, interest_rate=0.04
-        )
-        print(
-            f"  {elena_savings.account_number}: SavingsAccount for Elena, "
-            f"balance=40000 RUB"
-        )
+    #region Opening accounts
+    ivan_bank = bank.open_account("CL001", "bank", balance=10000)
+    print(
+        f"  {ivan_bank.account_number}: BankAccount for Ivan, balance=10000 RUB"
+    )
+    ivan_savings = bank.open_account(
+        "CL001", "savings", balance=50000, min_balance=1000, interest_rate=0.03
+    )
+    print(
+        f"  {ivan_savings.account_number}: SavingsAccount for Ivan, "
+        f"balance=50000 RUB"
+    )
+    anna_premium = bank.open_account(
+        "CL002", "premium", balance=20000, overdraft_limit=10000, fixed_fee=200
+    )
+    print(
+        f"  {anna_premium.account_number}: PremiumAccount for Anna, "
+        f"balance=20000 RUB"
+    )
+    anna_bank = bank.open_account("CL002", "bank", balance=5000)
+    print(
+        f"  {anna_bank.account_number}: BankAccount for Anna, balance=5000 RUB"
+    )
+    alex_investment = bank.open_account("CL003", "investment", balance=1000000)
+    print(
+        f"  {alex_investment.account_number}: InvestmentAccount for Alex, "
+        f"balance=1000000 RUB"
+    )
+    alex_bank = bank.open_account("CL003", "bank", balance=15000)
+    print(
+        f"  {alex_bank.account_number}: BankAccount for Alex, balance=15000 RUB"
+    )
+    maria_savings = bank.open_account(
+        "CL004", "savings", balance=30000, min_balance=500, interest_rate=0.025
+    )
+    print(
+        f"  {maria_savings.account_number}: SavingsAccount for Maria, "
+        f"balance=30000 RUB"
+    )
+    maria_bank = bank.open_account("CL004", "bank", balance=8000)
+    print(
+        f"  {maria_bank.account_number}: BankAccount for Maria, "
+        f"balance=8000 RUB"
+    )
+    dmitri_premium = bank.open_account(
+        "CL005", "premium", balance=15000, overdraft_limit=5000, fixed_fee=150
+    )
+    print(
+        f"  {dmitri_premium.account_number}: PremiumAccount for Dmitri, "
+        f"balance=15000 RUB"
+    )
+    dmitri_bank = bank.open_account("CL005", "bank", balance=12000)
+    print(
+        f"  {dmitri_bank.account_number}: BankAccount for Dmitri, "
+        f"balance=12000 RUB"
+    )
+    elena_bank = bank.open_account("CL006", "bank", balance=25000)
+    print(
+        f"  {elena_bank.account_number}: BankAccount for Elena, "
+        f"balance=25000 RUB"
+    )
+    elena_savings = bank.open_account(
+        "CL006", "savings", balance=40000, min_balance=2000, interest_rate=0.04
+    )
+    print(
+        f"  {elena_savings.account_number}: SavingsAccount for Elena, "
+        f"balance=40000 RUB"
+    )
+    #endregion
 
-        return {
-            ivan_bank.account_number: ivan_bank,
-            ivan_savings.account_number: ivan_savings,
-            anna_premium.account_number: anna_premium,
-            anna_bank.account_number: anna_bank,
-            alex_investment.account_number: alex_investment,
-            alex_bank.account_number: alex_bank,
-            maria_savings.account_number: maria_savings,
-            maria_bank.account_number: maria_bank,
-            dmitri_premium.account_number: dmitri_premium,
-            dmitri_bank.account_number: dmitri_bank,
-            elena_bank.account_number: elena_bank,
-            elena_savings.account_number: elena_savings,
-        }
+    all_accounts = {
+        ivan_bank.account_number: ivan_bank,
+        ivan_savings.account_number: ivan_savings,
+        anna_premium.account_number: anna_premium,
+        anna_bank.account_number: anna_bank,
+        alex_investment.account_number: alex_investment,
+        alex_bank.account_number: alex_bank,
+        maria_savings.account_number: maria_savings,
+        maria_bank.account_number: maria_bank,
+        dmitri_premium.account_number: dmitri_premium,
+        dmitri_bank.account_number: dmitri_bank,
+        elena_bank.account_number: elena_bank,
+        elena_savings.account_number: elena_savings,
+    }
 
-    all_accounts = open_accounts()
     print(f"\nTotal accounts: {len(all_accounts)}")
 
     # ================================================================
@@ -940,8 +957,8 @@ def day6_demo() -> tuple[Bank, RiskAnalyzer]:
     print("\n=== 2. SIMULATION ===")
 
     # Freeze an account to create failed transactions
-    bank.freeze_account(all_accounts['anna_bank'].account_number)
-    print(f"\nFrozen account: {all_accounts['anna_bank'].account_number} "
+    bank.freeze_account(anna_bank.account_number)
+    print(f"\nFrozen account: {anna_premium.account_number} "
           f"(Anna's bank)"
           )
 
@@ -961,8 +978,8 @@ def day6_demo() -> tuple[Bank, RiskAnalyzer]:
 
     # --- Create 35 transactions ---
     print("\n--- Creating 35 transactions ---")
-    txn_counter = [0]
-
+    txn_counter = [0] # counter for transaction IDs
+    txns = []   # list of transactions
     def make_txn(
         type_: TransactionType,
         amount: str,
@@ -979,302 +996,296 @@ def day6_demo() -> tuple[Bank, RiskAnalyzer]:
             transaction_id=f"TXN_{txn_counter[0]:03d}",
         )
 
-    def build_transactions_list(
-            all_accounts: dict[str, AccountType]
-        ) -> list[Transaction]:
-        """Build a list of transactions for the simulation """
-        txns = []
+    #region Build transactions for the simulation
+    # Group 1: Successful internal transfers (8)
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "1000.00",
+            ivan_bank.account_number,
+            anna_premium.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "2500.00",
+            alex_bank.account_number,
+            ivan_savings.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "750.00",
+            maria_bank.account_number,
+            dmitri_bank.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "3000.00",
+            elena_bank.account_number,
+            maria_savings.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "1200.00",
+            dmitri_bank.account_number,
+            alex_bank.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "2000.00",
+            ivan_bank.account_number,
+            elena_savings.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "5000.00",
+            alex_investment.account_number,
+            ivan_bank.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "3500.00",
+            anna_premium.account_number,
+            dmitri_premium.account_number,
+        )
+    )
 
-        # Group 1: Successful internal transfers (8)
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "1000.00",
-                all_accounts["ivan_bank"].account_number,
-                all_accounts["anna_premium"].account_number,
-            )
+    # Group 2: Successful deposits (5)
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "1500.00",
+            recipient=ivan_savings.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "2500.00",
-                all_accounts["alex_bank"].account_number,
-                all_accounts["ivan_savings"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "800.00",
+            recipient=alex_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "750.00",
-                all_accounts["maria_bank"].account_number,
-                all_accounts["dmitri_bank"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "2200.00",
+            recipient=maria_savings.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "3000.00",
-                all_accounts["elena_bank"].account_number,
-                all_accounts["maria_savings"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "1100.00",
+            recipient=elena_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "1200.00",
-                all_accounts["dmitri_bank"].account_number,
-                all_accounts["alex_bank"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "900.00",
+            recipient=dmitri_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "2000.00",
-                all_accounts["ivan_bank"].account_number,
-                all_accounts["elena_savings"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "5000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["ivan_bank"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "3500.00",
-                all_accounts["anna_premium"].account_number,
-                all_accounts["dmitri_premium"].account_number,
-            )
-        )
+    )
 
-        # Group 2: Successful deposits (5)
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "1500.00",
-                recipient=all_accounts["ivan_savings"].account_number,
-            )
+    # Group 3: Successful withdrawals (2)
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "500.00",
+            sender=ivan_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "800.00",
-                recipient=all_accounts["alex_bank"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "300.00",
+            sender=alex_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "2200.00",
-                recipient=all_accounts["maria_savings"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "1100.00",
-                recipient=all_accounts["elena_bank"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "900.00",
-                recipient=all_accounts["dmitri_bank"].account_number,
-            )
-        )
+    )
 
-        # Group 3: Successful withdrawals (2)
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "500.00",
-                sender=all_accounts["ivan_bank"].account_number,
-            )
+    # Group 4: Failed - insufficient funds (3)
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "999999.00",
+            sender=ivan_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "300.00",
-                sender=all_accounts["alex_bank"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "50000.00",
+            sender=maria_bank.account_number,
         )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "100000.00",
+            sender=elena_bank.account_number,
+        )
+    )
 
-        # Group 4: Failed - insufficient funds (3)
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "999999.00",
-                sender=all_accounts["ivan_bank"].account_number,
-            )
+    # Group 5: Failed - frozen account (2)
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "200.00",
+            anna_bank.account_number,
+            anna_premium.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "50000.00",
-                sender=all_accounts["maria_bank"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "100.00",
+            anna_bank.account_number,
+            ivan_savings.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "100000.00",
-                sender=all_accounts["elena_bank"].account_number,
-            )
-        )
+    )
 
-        # Group 5: Failed - frozen account (2)
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "200.00",
-                all_accounts["anna_bank"].account_number,
-                all_accounts["anna_premium"].account_number,
-            )
+    # Group 6: Failed - external transfer insufficient funds (1)
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "50000.00",
+            maria_bank.account_number,
+            "EXTERNAL_ACC_001",
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "100.00",
-                all_accounts["anna_bank"].account_number,
-                all_accounts["ivan_savings"].account_number,
-            )
-        )
+    )
 
-        # Group 6: Failed - external transfer insufficient funds (1)
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "50000.00",
-                all_accounts["maria_bank"].account_number,
-                "EXTERNAL_ACC_001",
-            )
+    # Group 7: Successful external transfers with fee (3)
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "500.00",
+            ivan_bank.account_number,
+            "EXTERNAL_ACC_002",
         )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "700.00",
+            alex_bank.account_number,
+            "EXTERNAL_ACC_003",
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "300.00",
+            dmitri_bank.account_number,
+            "EXTERNAL_ACC_004",
+        )
+    )
 
-        # Group 7: Successful external transfers with fee (3)
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "500.00",
-                all_accounts["ivan_bank"].account_number,
-                "EXTERNAL_ACC_002",
-            )
+    # Group 8: Large amount transfers (5) - suspicious
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "150000.00",
+            alex_investment.account_number,
+            ivan_bank.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "700.00",
-                all_accounts["alex_bank"].account_number,
-                "EXTERNAL_ACC_003",
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "200000.00",
+            alex_investment.account_number,
+            anna_premium.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "300.00",
-                all_accounts["dmitri_bank"].account_number,
-                "EXTERNAL_ACC_004",
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "120000.00",
+            alex_investment.account_number,
+            dmitri_premium.account_number,
         )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "110000.00",
+            alex_investment.account_number,
+            maria_savings.account_number,
+        )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "300000.00",
+            alex_investment.account_number,
+            elena_savings.account_number,
+        )
+    )
 
-        # Group 8: Large amount transfers (5) - suspicious
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "150000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["ivan_bank"].account_number,
-            )
+    # Group 9: Transfers to unknown accounts (3) - suspicious
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "25000.00",
+            alex_investment.account_number,
+            "UNKNOWN_ACC_999",
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "200000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["anna_premium"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "40000.00",
+            alex_investment.account_number,
+            "FOREIGN_ACC_888",
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "120000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["dmitri_premium"].account_number,
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "35000.00",
+            alex_investment.account_number,
+            "OFFSHORE_ACC_777",
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "110000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["maria_savings"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "300000.00",
-                all_accounts["alex_investment"].account_number,
-                all_accounts["elena_savings"].account_number,
-            )
-        )
+    )
 
-        # Group 9: Transfers to unknown accounts (3) - suspicious
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "25000.00",
-                all_accounts["alex_investment"].account_number,
-                "UNKNOWN_ACC_999",
-            )
+    # Group 10: Additional transactions (3)
+    txns.append(
+        make_txn(
+            TransactionType.DEPOSIT,
+            "3000.00",
+            recipient=ivan_savings.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "40000.00",
-                all_accounts["alex_investment"].account_number,
-                "FOREIGN_ACC_888",
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.TRANSFER,
+            "1000.00",
+            maria_bank.account_number,
+            maria_savings.account_number,
         )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "35000.00",
-                all_accounts["alex_investment"].account_number,
-                "OFFSHORE_ACC_777",
-            )
+    )
+    txns.append(
+        make_txn(
+            TransactionType.WITHDRAWAL,
+            "500.00",
+            sender=elena_savings.account_number,
         )
+    )
+    #endregion
 
-        # Group 10: Additional transactions (3)
-        txns.append(
-            make_txn(
-                TransactionType.DEPOSIT,
-                "3000.00",
-                recipient=all_accounts["ivan_savings"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.TRANSFER,
-                "1000.00",
-                all_accounts["maria_bank"].account_number,
-                all_accounts["maria_savings"].account_number,
-            )
-        )
-        txns.append(
-            make_txn(
-                TransactionType.WITHDRAWAL,
-                "500.00",
-                sender=all_accounts["elena_savings"].account_number,
-            )
-        )
-        return txns
-
-    txns = build_transactions_list(all_accounts)
     print(f"Created {len(txns)} transactions")
 
     # --- Add transactions to queue ---
