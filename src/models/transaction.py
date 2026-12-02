@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from heapq import heapify, heappop, heappush
@@ -1061,7 +1061,7 @@ class TransactionProcessor:
             "transaction_id": transaction.id,
             "error": str(error),
             "error_type": type(error).__name__,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now().isoformat(),
             "transaction_status": transaction.status.value,
         }
         self._error_log.append(error_entry)

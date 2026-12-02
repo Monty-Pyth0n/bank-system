@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from decimal import Decimal
 from time import sleep
-from typing import Any, cast
+from typing import cast
 
 # from unittest.mock import patch
 from src.exceptions import (
@@ -211,11 +211,12 @@ def day2_advanced_accounts() -> None:
         print(f"Portfolio allocation rejected: {error}")
 
 # Bank System
-def day3_bank_system() -> Bank:
+def day3_bank_system(now: datetime | None = None) -> Bank:
     """Day 3: Bank System"""
+    current_time = datetime.now() if now is None else now
     print("\n=== Bank System ===")
     print("===============================")
-    print(f"      Time: {mock_dt.now.return_value.strftime('%H:%M')}")
+    print(f"      Time: {current_time.strftime('%H:%M')}")
     print("===============================")
 
     print("\n--- Creating a bank ---")
@@ -393,7 +394,10 @@ def day3_bank_system() -> Bank:
     return bank
 
 # Transaction System
-def day4_transactions(bank: Bank, analyzer: RiskAnalyzer) -> None:
+def day4_transactions(bank: Bank, analyzer: RiskAnalyzer,
+                      now: datetime | None = None
+    ) -> None:
+    current_time = datetime.now() if now is None else now
     """Day 4: Transaction System"""
     print("\n===============================")
     print("=== Transaction System ===")
@@ -530,7 +534,7 @@ def day4_transactions(bank: Bank, analyzer: RiskAnalyzer) -> None:
         currency="RUB",
         recipient=ivan_savings.account_number,
     )
-    future_time = datetime.now() + timedelta(seconds=2)
+    future_time = current_time + timedelta(seconds=2)
     queue.add_scheduled(future_txn, future_time)
     print("\nAfter add_scheduled transaction ():")
     print(f"  scheduled transaction time: after {future_time.second} seconds")

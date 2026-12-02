@@ -46,16 +46,6 @@ def main() -> None:
     day7_reporting_visualization(bank, analyzer)
 
 
-    # with patch("src.models.accounts.datetime") as mock_acc_dt, \
-    #     patch("src.models.client.datetime") as mock_dt:
-    #     # Set to 12:00 (noon) - outside prohibited hours
-    #     freezed_time = datetime(2024, 1, 1, 12, 0, 0)
-    #     for mock in (mock_dt, mock_acc_dt):
-    #         mock.now.return_value = freezed_time
-    #         # Need to keep the real datetime class for other uses
-    #         mock.side_effect = lambda *args, **kw: datetime(*args, **kw)
-
-
 if __name__ == "__main__":
     main()
 

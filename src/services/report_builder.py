@@ -2,7 +2,7 @@ import csv
 import json
 import os
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -105,7 +105,7 @@ class ReportBuilder:
             "account_count": len(accounts_info),
             "accounts": accounts_info,
             "total_balance": str(total_balance),
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now().isoformat(),
         }
 
         self._reports[f"client_{client_id}"] = report
@@ -166,7 +166,7 @@ class ReportBuilder:
                 }
                 for client, balance in client_ranking[:10]
             ],
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now().isoformat(),
         }
 
         self._reports["bank"] = report
@@ -199,7 +199,7 @@ class ReportBuilder:
             "suspicious_transactions_count": len(suspicious),
             "blocked_transactions_count": len(blocked),
             "blocked_transaction_ids": [t.id for t in blocked],
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now().isoformat(),
         }
 
         self._reports["risk"] = report
